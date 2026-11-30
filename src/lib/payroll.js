@@ -71,7 +71,9 @@ const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? 0 : Number(v));
 
 // payDays = the "Days in month" box of the Actual report: the divisor for salary and OT (defaults to 30).
-export function computeRow({ employee, counts, workingDays, payDays, entry, month }) {
+// epfOnPayable: take the 12% EPF on Salary payable (capped at the wage ceiling) instead of the Paysheet salary.
+// Admin Staff always work this way; the ABS WAGES report asks for it for Workers too.
+export function computeRow({ employee, counts, workingDays, payDays, entry, month, epfOnPayable }) {
   const c = counts || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };
   const e = entry || {};
   // gross = Actual Salary (shown as is). paysheetSalary = Paysheet salary, which only PT is calculated on (earned salary and OT use gross / Actual Salary).
@@ -118,7 +120,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
   // ESI is worked out on Salary payable (= Bank gross); EPF on the Paysheet salary (capped at 25,000)
   const epfApplies = paysheetSalary <= EPF_PAYSHEET_LIMIT || employee.epf === true;
   // EPF base: Admin Staff -> Salary payable (Bank gross); everyone else -> Paysheet salary. Capped at the wage ceiling (25,000 from Sep 2026).
-  const epfBase = employee.category === "Admin Staff" ? bankGross : paysheetSalary;
+  const epfBase = employee.category === "Admin Staff" || epfOnPayable ? bankGross : paysheetSalary;
   const epf = epfApplies ? Math.round(Math.min(epfBase, epfCapFor(month)) * EPF_RATE) : 0;
   const esi = paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.round(bankGross * ESI_RATE) : 0;
   const bank = r2(bankGross - pt - epf - esi);                // Bank = Bank gross - PT - EPF - ESI

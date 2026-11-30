@@ -208,9 +208,9 @@ export default function Salaries() {
     return employees
       .filter((e) => e.category === staffCategory)
       .filter((e) => e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean)))
-      .map((e) => computeRow({ employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } }))
+      .map((e) => computeRow({ employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, epfOnPayable: isAbs, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } }))
       .sort(byCode);
-  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory]);
+  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isAbs]);
 
   const total = (k) => sumRows(rows, k);
 
@@ -298,7 +298,7 @@ export default function Salaries() {
       : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays)
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
     const data = isDirectors ? directorRows : isCasuals ? casualRows : isAbs ? rows.map((r, i) => ({ ...r, sno: i + 1 })) : rows;
-    return { name, opts: { title, monthText: monthLabel(month), group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
+    return { name, opts: { title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", monthText: monthLabel(month), group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
     const { name, opts } = exportInfo();
@@ -660,7 +660,7 @@ export default function Salaries() {
                 <td className="num">{isStaffReport ? (r.ls ?? r.leave) : 0}</td>
                 <td className="num">{isStaffReport ? staffLp(r, workingDays) : paysheetLp(r, workingDays)}</td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
-                <td className="num">{isStaffReport ? payableCell(r) : r.bankGross !== undefined ? inr(r.bankGross) : "-"}</td>
+                <td className="num">{payableCell(r)}</td>
                 <td className="num">{inr(r.epf)}</td>
                 <td className="num">{inr(r.esi)}</td>
                 <td className="num">{inr(r.pt)}</td>
