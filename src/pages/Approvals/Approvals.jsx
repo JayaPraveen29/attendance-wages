@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { listenUsers, approveUser, rejectUser, changeRole, deleteUserAccess } from "../../lib/users";
 import { ROLES, roleLabel, roleChangeBlockReason, deleteBlockReason } from "../../lib/permissions";
+import { countAttendance, deleteAttendance } from "../../lib/attendance";
+import { todayStr, dayLabel } from "../../lib/dates";
 
 const TABS = [
   { label: "Pending", status: "pending" },
@@ -19,6 +21,12 @@ export default function Approvals() {
   const [drafts, setDrafts] = useState({}); // uid -> role chosen in the dropdown
   const [busyUid, setBusyUid] = useState(null);
   const [notice, setNotice] = useState({ type: "", text: "" });
+
+  // Delete attendance (all employees)
+  const [scope, setScope] = useState("all"); // "all" | "range"
+  const [from, setFrom] = useState(todayStr());
+  const [to, setTo] = useState(todayStr());
+  const [wiping, setWiping] = useState(false);
 
   useEffect(() => listenUsers(setUsers, (e) => setNotice({ type: "error", text: e.message })), []);
 
@@ -44,6 +52,29 @@ export default function Approvals() {
     if (block) return setNotice({ type: "error", text: block });
     if (!window.confirm(`Delete the account of ${u.name} (${u.email})? They will lose all access.`)) return;
     act(u, () => deleteUserAccess(u.uid), `${u.name}'s account was deleted.`);
+  };
+
+  const changeFrom = (v) => { setFrom(v); if (v && to && v > to) setTo(v); };
+  const changeTo = (v) => { setTo(v); if (v && from && v < from) setFrom(v); };
+
+  // Removes the posted attendance (status + OT) of EVERY employee: all of it, or only a From–To range.
+  const wipeAttendance = async () => {
+    const ranged = scope === "range";
+    if (ranged && (!from || !to)) return setNotice({ type: "error", text: "Pick a From and To date." });
+    const label = ranged ? `${dayLabel(from)} to ${dayLabel(to)}` : "ALL dates";
+    setWiping(true);
+    setNotice({ type: "", text: "" });
+    try {
+      const n = await countAttendance(ranged ? from : undefined, ranged ? to : undefined);
+      if (!n) return setNotice({ type: "ok", text: "There is no attendance to delete." });
+      if (!window.confirm(`Delete ${n} attendance record(s) of all employees for ${label}? This cannot be undone.`)) return;
+      if ((window.prompt("Type DELETE to confirm.") || "").trim() !== "DELETE") {
+        return setNotice({ type: "error", text: "Not confirmed - nothing was deleted." });
+      }
+      const done = await deleteAttendance(ranged ? from : undefined, ranged ? to : undefined);
+      setNotice({ type: "ok", text: `Deleted ${done} attendance record(s) for ${label}.` });
+    } catch (e) { setNotice({ type: "error", text: e.message }); }
+    finally { setWiping(false); }
   };
 
   return (
@@ -106,6 +137,30 @@ export default function Approvals() {
             {list.length === 0 && <tr><td colSpan={5} className="empty">Nothing here.</td></tr>}
           </tbody>
         </table>
+      </div>
+
+      <h2 style={{ marginTop: 32 }}>Delete attendance</h2>
+      <p className="sub">Removes the posted attendance (status and OT hours) of all employees. This cannot be undone.</p>
+      <div className="toolbar">
+        <label className="field">Delete
+          <select value={scope} onChange={(e) => setScope(e.target.value)} disabled={wiping}>
+            <option value="all">All attendance (every date)</option>
+            <option value="range">Only a date range</option>
+          </select>
+        </label>
+        {scope === "range" && (
+          <>
+            <label className="field">From date
+              <input type="date" value={from} onChange={(e) => changeFrom(e.target.value)} disabled={wiping} />
+            </label>
+            <label className="field">To date
+              <input type="date" value={to} min={from} onChange={(e) => changeTo(e.target.value)} disabled={wiping} />
+            </label>
+          </>
+        )}
+        <button className="btn danger" disabled={wiping} onClick={wipeAttendance}>
+          {wiping ? "Deleting…" : "Delete attendance of all employees"}
+        </button>
       </div>
     </div>
   );

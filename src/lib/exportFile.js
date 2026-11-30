@@ -4,7 +4,7 @@
 //   columns: [{ header, value: (row) => cell }]     rows: array of row objects
 //   The heading above the table comes from lib/exportFormat.js.
 
-import { headingLines, PDF_SIGNATURES, TOTAL_HEADERS, PDF_SKIP_HEADERS } from "./exportFormat";
+import { headingLines, companyHeading, PDF_SIGNATURES, TOTAL_HEADERS, PDF_SKIP_HEADERS } from "./exportFormat";
 
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : Number(v));
 
@@ -32,6 +32,18 @@ export async function makeXlsx({ title, monthText, group, unit, columns, rows })
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Report");
+
+  // Company letterhead (SIEC / ST), centred across the table width
+  const company = companyHeading(group, unit);
+  if (company) {
+    [company.name, ...company.address].forEach((line, i) => {
+      const r = ws.addRow([line]);
+      r.font = i === 0 ? { bold: true, size: 15 } : { size: 11 };
+      ws.mergeCells(r.number, 1, r.number, Math.max(1, columns.length));
+      r.alignment = { horizontal: "center" };
+    });
+    ws.addRow([]);
+  }
 
   headingLines({ title, monthText, group, unit }).forEach((line) => {
     const r = ws.addRow([line]);
@@ -78,6 +90,19 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   const topStart = portrait ? 12 : 12 + PDF_FILING_SPACE_MM; // landscape: move everything down
 
   let y = topStart;
+  // Company letterhead (SIEC / ST), centred over the table
+  const company = companyHeading(group, unit);
+  if (company) {
+    const cx = (left + pageW - margin) / 2;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.text(company.name, cx, y, { align: "center" });
+    y += 6;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    company.address.forEach((line) => { doc.text(line, cx, y, { align: "center" }); y += 4.2; });
+    y += 4;
+  }
   headingLines({ title, monthText, group, unit }).forEach((line, i) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(i === 0 ? 14 : 11);

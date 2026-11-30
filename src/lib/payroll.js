@@ -1,5 +1,3 @@
-
-
 import {
   collection, doc, setDoc, onSnapshot, query, where, serverTimestamp,
 } from "firebase/firestore";
@@ -19,7 +17,7 @@ import { usesLeaveSanctioned } from "./attendance";
 //   EPF                    = 12% of Paysheet salary, capped at the 25,000 wage ceiling (max 3,000), if Paysheet salary is 25,000 or less,
 //                            or if "EPF applicable" is ticked on the employee (even above 25,000)
 //                            Admin Staff: the 12% is taken on Salary payable (capped at 25,000) instead of Paysheet salary
-//   ESI                    = 0.75% of Salary payable (Bank gross), only if Paysheet salary is 21,000 or less
+//   ESI                    = 0.75% of Salary payable (Bank gross), rounded UP to the next rupee (74.1 -> 75), only if Paysheet salary is 21,000 or less
 //
 //   Bank / Cash split:
 //     Paysheet per day     = Paysheet salary / working days
@@ -67,7 +65,7 @@ const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? 0 : Number(v));
 // payDays = the "Days in month" box of the Actual report: the divisor for salary and OT (defaults to 30).
 // epfOn: what the 12% EPF is taken on (always capped at the wage ceiling, same applicability rule):
 //   "total"   -> the Total column (Salary payable + OT, nearest 10)   - Actual salary report
-//   "payable" -> Salary payable (Bank gross)                          - ABS WAGES and Paysheet salary report (Admin Staff always work this way)
+//   "payable" -> Salary payable (Bank gross)                          - WAGES-ABS and Paysheet salary report (Admin Staff always work this way)
 //   (none)    -> the Paysheet salary
 export function computeRow({ employee, counts, workingDays, payDays, entry, month, epfOn }) {
   const c = counts || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };
@@ -121,7 +119,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     : epfOn === "payable" ? bankGross
     : paysheetSalary;
   const epf = epfApplies ? Math.round(Math.min(epfBase, epfCapFor(month)) * EPF_RATE) : 0;
-  const esi = paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.round(bankGross * ESI_RATE) : 0;
+  const esi = paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.ceil(r2(bankGross * ESI_RATE)) : 0; // any fraction rounds UP (74.1 -> 75); r2 first so 75.00000000000001 does not become 76
   const bank = r2(bankGross - pt - epf - esi);                // Bank = Bank gross - PT - EPF - ESI
   const cash = roundTo10(totalEarnings - bankGross - advance); // Cash = Total - Bank gross - Adv, nearest 10 (EPF / ESI already come off the bank amount)
 

@@ -9,8 +9,34 @@
 //
 // Return one string per heading line (they are printed above the table).
 export function headingLines({ title, monthText, group, unit }) {
-  return [title, monthText, `Group: ${group || "All"}    Unit: ${unit || "All"}`];
+  return [title, monthText].filter(Boolean); // an empty title leaves just the month line
 }
+
+// Company heading printed at the very top of the salary reports and on payslips.
+// The first address line starts with the unit, taken from the Unit dropdown / the employee's Unit
+// ("Unit 1" -> "Unit-1", "Unit 2" -> "Unit-2"). With no unit chosen that prefix is left out.
+// Reports show it only when the Group is SIEC or ST (nothing for "All" or any other group).
+export const COMPANY_HEADINGS = {
+  SIEC: {
+    name: "SIEC India Private Limited",
+    line1: "RS No.: 512-513, NH-30",
+    address: ["A Konduru – 521 226, A Konduru Mandal", "NTR Dist., Andhra Pradesh"],
+  },
+  ST: {
+    name: "Standard Industrial Engineering Company",
+    line1: "RS No.: 311/1, NH-30",
+    address: ["Krishnaraopalem – 521 226", "A Konduru Mandal, NTR Dist., Andhra Pradesh"],
+  },
+};
+const unitPrefix = (unit) => {
+  const n = String(unit || "").match(/\d+/);
+  return n ? `Unit-${n[0]}, ` : "";
+};
+// -> { name, address: [3 lines] } or null when the group is not SIEC / ST
+export const companyHeading = (group, unit) => {
+  const c = COMPANY_HEADINGS[String(group || "").trim().toUpperCase()];
+  return c ? { name: c.name, address: [unitPrefix(unit) + c.line1, ...c.address] } : null;
+};
 
 // Words under the table in the PDF: left, centre, right.
 export const PDF_SIGNATURES = { left: "Prepared by", center: "Checked by", right: "Authority" };

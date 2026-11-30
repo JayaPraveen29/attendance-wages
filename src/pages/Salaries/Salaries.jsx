@@ -10,6 +10,7 @@ import {
 } from "../../lib/payroll";
 import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/dates";
 import { exportXlsx, exportPdf } from "../../lib/exportFile";
+import { companyHeading } from "../../lib/exportFormat";
 import StaffFilters, { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
 import "./Salaries.css";
 
@@ -56,7 +57,7 @@ const CSV_COLUMNS = (days) => [
   { header: "IFSC", value: (r) => r.ifsc },
 ];
 
-// ABS WAGES: one sheet with the Actual and the Paysheet figures side by side
+// WAGES-ABS: one sheet with the Actual and the Paysheet figures side by side
 // (Actual: P L LP Salary Days Amt OT HRS OT AMT Total | Paysheet: Salary, Days, Days, Amount | Deductions | Payment: Bank, Cash)
 //   Days (1st)  = Total / (Paysheet salary / working days), 2 decimals      Days (2nd) = that rounded DOWN to 0.5 (the bank days)
 //   Amount      = Paysheet per day x bank days (= Salary payable)           Total deductions = EPF + ESI + PT
@@ -143,7 +144,7 @@ const PAYSHEET_CSV_COLUMNS = (wd) => [
 
 export default function Salaries() {
   const [month, setMonth] = useState(thisMonth());
-  const [report, setReport] = useState("abs"); // opens on ABS WAGES. "abs" | "actual" | "paysheet" | "adminPaysheet" | "fieldPaysheet" | "casuals" | "directors"
+  const [report, setReport] = useState("abs"); // opens on WAGES-ABS. "abs" | "actual" | "paysheet" | "adminPaysheet" | "fieldPaysheet" | "casuals" | "directors"
   const [allEmployees, setAllEmployees] = useState([]);
   const [filters, setFilters] = useState(NO_FILTER); // Group / Unit / Category
   const [attMap, setAttMap] = useState({});
@@ -151,7 +152,7 @@ export default function Salaries() {
   const [payroll, setPayroll] = useState(null);
   const [drafts, setDrafts] = useState({}); // employeeId -> { hra, advance, pt } while typing
   const [wdDraft, setWdDraft] = useState(null);
-  const [adDraft, setAdDraft] = useState(null); // ABS WAGES: the "Days in month" box (the "Working days" box uses wdDraft)
+  const [adDraft, setAdDraft] = useState(null); // WAGES-ABS: the "Days in month" box (the "Working days" box uses wdDraft)
   const [editCell, setEditCell] = useState(null); // { id, k } of the ADV / EPF / ESI cell unlocked by double-click
   const [notice, setNotice] = useState({ type: "", text: "" });
 
@@ -177,7 +178,7 @@ export default function Salaries() {
   const workingDays = payroll?.paysheetDays ?? DEFAULT_WORKING_DAYS;
   const actualDays = payroll?.actualDays ?? monthDays;
   const isActual = report === "actual";
-  const isAbs = report === "abs"; // ABS WAGES: both day boxes (Days in month + Working days)
+  const isAbs = report === "abs"; // WAGES-ABS: both day boxes (Days in month + Working days)
   const isCasuals = report === "casuals";
   const isDirectors = report === "directors";
   const isStaffReport = !!STAFF_REPORTS[report]; // Admin / Field paysheet
@@ -281,7 +282,7 @@ export default function Salaries() {
     } catch (e) { fail(e); }
   };
 
-  // Save button: saves the days box for the selected report (Days in month for Actual, Working days for Paysheet; ABS WAGES has both)
+  // Save button: saves the days box for the selected report (Days in month for Actual, Working days for Paysheet; WAGES-ABS has both)
   const saveDays = async () => {
     const patch = {};
     const check = (v) => { const n = Number(v); return n >= 1 && n <= 31 ? n : null; };
@@ -304,14 +305,22 @@ export default function Salaries() {
 
   // What the Excel / PDF exports contain for the selected report
   const exportInfo = () => {
-    const name = isAbs ? "abs-wages" : isDirectors ? "directors-paysheet" : isCasuals ? "casuals-paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].file : report === "actual" ? "salaries" : "paysheet";
-    const title = isAbs ? "ABS WAGES" : isDirectors ? "Directors paysheet" : isCasuals ? "Casuals paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : report === "actual" ? "Actual salary report" : "Paysheet salary report";
+    const name = isAbs ? "wages-abs" : isDirectors ? "directors-paysheet" : isCasuals ? "casuals-paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].file : report === "actual" ? "salaries" : "paysheet";
+    const title = isAbs ? "WAGES-ABS" : isDirectors ? "Directors paysheet" : isCasuals ? "Casuals paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : report === "actual" ? "Actual salary report" : "Paysheet salary report";
+    // Heading lines in the PDF / Excel:
+    //   Actual / Paysheet salary report -> one line: "Actual Wages for the month of November 2026" / "Paysheet Wages for ..."
+    //   other reports -> the report title, then "Wages for the month of ..." (Admin, Field, Directors: "Salaries for the month of ...")
+    const isPlainPaysheet = report === "paysheet";
+    const period = `for the month of ${monthLabel(month)}`;
+    const monthText = report === "actual" ? `Actual Wages ${period}`
+      : isPlainPaysheet ? `Paysheet Wages ${period}`
+      : `${isStaffReport || isDirectors ? "Salaries" : "Wages"} ${period}`;
     const columns = isDirectors ? DIRECTOR_CSV_COLUMNS : isCasuals ? CASUAL_CSV_COLUMNS
       : isAbs ? ABS_CSV_COLUMNS(actualDays, workingDays)
       : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays)
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
     const data = isDirectors ? directorRows : isCasuals ? casualRows : isAbs ? rows.map((r, i) => ({ ...r, sno: i + 1 })) : rows;
-    return { name, opts: { title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", monthText: monthLabel(month), group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
+    return { name, opts: { title: report === "actual" || isPlainPaysheet ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", monthText, group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
     const { name, opts } = exportInfo();
@@ -405,7 +414,7 @@ export default function Salaries() {
         </label>
         <label className="field">Report
           <select value={report} onChange={(e) => { setReport(e.target.value); setWdDraft(null); setAdDraft(null); }}>
-            <option value="abs">ABS WAGES</option>
+            <option value="abs">WAGES-ABS</option>
             <option value="actual">Actual salary report</option>
             <option value="paysheet">Paysheet salary report</option>
             <option value="adminPaysheet">Admin salary paysheet</option>
@@ -445,12 +454,15 @@ export default function Salaries() {
         </div>
       )}
 
-      {/* table header: which Group and Unit this table is for */}
-      <div style={{ margin: "6px 0 12px", fontWeight: 600, color: "var(--navy)" }}>
-        Group: {filters.group || "All"} &nbsp;·&nbsp; Unit: {filters.unit || "All"}
-      </div>
+      {/* company heading (SIEC / ST) when that Group is chosen; also prints above the report */}
+      {companyHeading(filters.group, filters.unit) && (
+        <div className="company-head">
+          <div className="company-name">{companyHeading(filters.group, filters.unit).name}</div>
+          {companyHeading(filters.group, filters.unit).address.map((line) => <div key={line}>{line}</div>)}
+        </div>
+      )}
 
-      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `Casuals paysheet — ${monthLabel(month)}` : `${isAbs ? "ABS WAGES" : report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isAbs ? `days in month: ${actualDays}, working days: ${workingDays}` : `${isActual ? "days" : "working days"}: ${shownDays}`})`}</h2>
+      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `Casuals paysheet — ${monthLabel(month)}` : `${isAbs ? "WAGES-ABS" : report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isAbs ? `days in month: ${actualDays}, working days: ${workingDays}` : `${isActual ? "days" : "working days"}: ${shownDays}`})`}</h2>
 
       {isDirectors ? (
       <div className="table-wrap">

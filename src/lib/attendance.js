@@ -4,7 +4,7 @@
 // The doc id makes "one status per employee per day" automatic.
 
 import {
-  collection, doc, setDoc, deleteDoc, onSnapshot, query, where, serverTimestamp,
+  collection, doc, setDoc, deleteDoc, getDocs, writeBatch, onSnapshot, query, where, serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../firebase";
 
@@ -43,6 +43,32 @@ export function setAttendance(employeeId, date, status, markedBy, ot) {
 // Unmark: remove the posted attendance for that day (status and any OT hours with it).
 export function clearAttendance(employeeId, date) {
   return deleteDoc(doc(db, "attendance", `${employeeId}_${date}`));
+}
+
+// Every attendance doc, or only those in an inclusive date range when both dates are given.
+async function attendanceDocs(startDate, endDate) {
+  const col = collection(db, "attendance");
+  const q = startDate && endDate
+    ? query(col, where("date", ">=", startDate), where("date", "<=", endDate))
+    : col;
+  return (await getDocs(q)).docs;
+}
+
+// How many attendance records would be removed (used for the confirmation).
+export async function countAttendance(startDate, endDate) {
+  return (await attendanceDocs(startDate, endDate)).length;
+}
+
+// Bulk delete for ALL employees (status and OT with it). No dates = everything.
+// Firestore batches hold up to 500 writes, so delete in chunks. Returns how many were removed.
+export async function deleteAttendance(startDate, endDate) {
+  const docs = await attendanceDocs(startDate, endDate);
+  for (let i = 0; i < docs.length; i += 450) {
+    const batch = writeBatch(db);
+    docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+  return docs.length;
 }
 
 // Save only the OT hours for a day (workers).

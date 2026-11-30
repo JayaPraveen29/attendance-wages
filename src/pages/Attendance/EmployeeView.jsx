@@ -83,6 +83,17 @@ export default function EmployeeView({ employees }) {
     finally { setBusyDate(null); }
   };
 
+  // Mark every unmarked day in the range as Present for the selected employee (same as Day view's button)
+  const markAll = async (status) => {
+    if (!emp || tooLong) return;
+    const todo = days.filter((d) => !rec(d)?.status);
+    if (!todo.length) return;
+    if (!window.confirm(`Mark ${todo.length} unmarked day(s) as ${status}?`)) return;
+    setError("");
+    try { await Promise.all(todo.map((d) => setAttendance(emp.id, d, status, profile.name))); }
+    catch (e) { setError(e.message); }
+  };
+
   const saveOt = async (date) => {
     const draft = otDraft[date];
     if (draft === undefined) return;
@@ -110,6 +121,7 @@ export default function EmployeeView({ employees }) {
         <label className="field">To date
           <input type="date" value={to} min={from} onChange={(e) => changeTo(e.target.value)} />
         </label>
+        <button className="btn secondary" disabled={!emp || tooLong || !days.length} onClick={() => markAll("Present")}>Mark all unmarked Present</button>
       </div>
       {tooLong && <div className="msg error">Please pick a range of up to {MAX_DAYS} days.</div>}
       {error && <div className="msg error">{error}</div>}
