@@ -16,6 +16,7 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
     const tds = num(entry?.tds);
     return {
       daysLabel: "",
+      lines: { basic: income, incentive: 0, other: 0, pt: 0, esi: 0, epf: 0, tds, advance: 0 },
       earnings: [{ label: "Income", amount: income }],
       deductions: [{ label: "TDS", amount: tds }],
       gross: income, totalDeductions: tds, net: income - tds,
@@ -36,13 +37,18 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
       { label: `Overtime (${ot} hrs)`, amount: otAmt },
     ];
     if (total !== dAmt + otAmt) earnings.push({ label: "Rounding", amount: total - dAmt - otAmt });
-    return { daysLabel: `${days} days`, earnings, deductions: [], gross: total, totalDeductions: 0, net: total };
+    return {
+      daysLabel: `${days} days`,
+      lines: { basic: dAmt, incentive: otAmt, other: total - dAmt - otAmt, pt: 0, esi: 0, epf: 0, tds: 0, advance: 0 },
+      earnings, deductions: [], gross: total, totalDeductions: 0, net: total,
+    };
   }
 
   // Workers and every other category
   const r = snapshotRow || computeRow({
     employee: e, counts: c, workingDays, payDays: actualDays,
     entry: { ...(entry || {}), otHours: num(otHours) },
+    epfOn: e.category === "Workers" ? "payable" : undefined, // EPF the same way as the Paysheet report
   });
   const earnings = [
     { label: `Salary (${r.paidDays} days)`, amount: r.earned },
@@ -59,6 +65,8 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
   const totalDeductions = deductions.reduce((t, d) => t + num(d.amount), 0);
   return {
     daysLabel: `${r.paidDays} days`,
+    // the fixed lines of the printed payslip form
+    lines: { basic: r.earned, incentive: r.otAmt, other: rounding, pt: r.pt, esi: r.esi, epf: r.epf, tds: 0, advance: r.advance },
     earnings, deductions,
     gross: r.totalEarnings, totalDeductions, net: r.totalEarnings - totalDeductions,
   };

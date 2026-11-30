@@ -1,4 +1,5 @@
-// pages/Payslip/Payslip.jsx — pick a month and an employee name, get that month's payslip.
+// pages/Payslip/Payslip.jsx — pick a month and an employee name, get that month's payslip
+// in the company payslip form (letterhead by Group: SIEC / ST).
 import { useEffect, useMemo, useState } from "react";
 import { listenEmployees } from "../../lib/employees";
 import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
@@ -7,7 +8,25 @@ import { buildPayslip } from "../../lib/payslip";
 import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/dates";
 import "./Payslip.css";
 
-const inr = (n) => Number(n || 0).toLocaleString("en-IN");
+// Whole rupees, Indian grouping; zero is left blank like the printed form (always = show 0 too)
+const inr = (n, always) => (Number(n) || always ? Number(n || 0).toLocaleString("en-IN") : "");
+
+// Letterhead by the employee's Group.  SIEC = SIEC India Private Limited, ST = Standard Industrial Engineering Company
+const COMPANIES = {
+  SIEC: {
+    cls: "siec",
+    name: "SIEC India Private Limited",
+    address: ["Unit-2, RS No.: 512-513, NH-30", "A Konduru – 521 226, A Konduru Mandal", "NTR Dist., Andhra Pradesh"],
+    lastDeduction: "Advance",
+  },
+  ST: {
+    cls: "st",
+    name: "Standard Industrial Engineering Company",
+    address: ["Unit-2, RS No.: 311/1, NH-30", "Krishnaraopalem – 521 226", "A Konduru Mandal, NTR Dist., Andhra Pradesh"],
+    lastDeduction: "Others",
+  },
+};
+const companyOf = (emp) => COMPANIES[String(emp?.group || "").trim().toUpperCase()] || COMPANIES.SIEC;
 
 export default function Payslip() {
   const [month, setMonth] = useState(thisMonth());
@@ -29,6 +48,7 @@ export default function Payslip() {
   }, [month]);
 
   const emp = employees.find((e) => e.id === empId);
+  const co = companyOf(emp);
 
   const slip = useMemo(() => {
     if (!emp) return null;
@@ -48,6 +68,10 @@ export default function Payslip() {
       snapshotRow,
     });
   }, [emp, attMap, entries, payroll, month]);
+
+  // ST has "Others" where SIEC has "Advance" as the last deduction line
+  const L = slip?.lines;
+  const lastDed = L ? L.advance : 0;
 
   return (
     <div className="page">
@@ -70,36 +94,48 @@ export default function Payslip() {
       {!slip ? (
         <div className="msg warn no-print">Choose an employee to see the payslip.</div>
       ) : (
-        <div className="slip">
-          <h2>Payslip</h2>
-          <div className="slip-month">{monthLabel(month)}</div>
-          <div className="slip-info">
-            <div><span>Name: </span><strong>{emp.name}</strong></div>
-            <div><span>Employee ID: </span><strong>{emp.code}</strong></div>
-            <div><span>Designation: </span>{emp.designation || "—"}</div>
-            <div><span>Category: </span>{emp.category || "—"}</div>
-            {slip.daysLabel && <div><span>Days paid: </span>{slip.daysLabel}</div>}
-          </div>
+        <div className={`payslip ${co.cls}`}>
+          <table className="ps-head">
+            <tbody>
+              <tr>
+                <td className="ps-company">
+                  <div className="ps-name">{co.name}</div>
+                  {co.address.map((a) => <div key={a}>{a}</div>)}
+                </td>
+                <td className="ps-title">PAYSLIP</td>
+              </tr>
+              <tr>
+                <td className="ps-emp">
+                  <div>Name of Employee: <strong>{emp.name}</strong></div>
+                  <div className="ps-gap">Employee ID&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: <strong>{emp.code}</strong></div>
+                </td>
+                <td className="ps-emp">
+                  <div>Designation: <strong>{emp.designation || ""}</strong></div>
+                  <div className="ps-gap">Pay Period : <strong>{monthLabel(month)}</strong></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
 
-          <div className="slip-cols">
-            <table>
-              <thead><tr><th>Earnings</th><th className="amt">₹</th></tr></thead>
-              <tbody>
-                {slip.earnings.map((l) => <tr key={l.label}><td>{l.label}</td><td className="amt">{inr(l.amount)}</td></tr>)}
-              </tbody>
-              <tfoot><tr><td>Total earnings</td><td className="amt">{inr(slip.gross)}</td></tr></tfoot>
-            </table>
-            <table>
-              <thead><tr><th>Deductions</th><th className="amt">₹</th></tr></thead>
-              <tbody>
-                {slip.deductions.length === 0 && <tr><td>None</td><td className="amt">0</td></tr>}
-                {slip.deductions.map((l) => <tr key={l.label}><td>{l.label}</td><td className="amt">{inr(l.amount)}</td></tr>)}
-              </tbody>
-              <tfoot><tr><td>Total deductions</td><td className="amt">{inr(slip.totalDeductions)}</td></tr></tfoot>
-            </table>
-          </div>
+          <table className="ps-grid">
+            <colgroup><col style={{ width: "30%" }} /><col style={{ width: "20%" }} /><col style={{ width: "30%" }} /><col style={{ width: "20%" }} /></colgroup>
+            <thead>
+              <tr><th>Earnings</th><th>Amount – Rs.</th><th>Deductions</th><th>Amount – Rs.</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Basic Salary</td><td className="amt">{inr(L.basic, true)}</td><td>Profession Tax</td><td className="amt">{inr(L.pt)}</td></tr>
+              <tr><td>Incentive Pay</td><td className="amt">{inr(L.incentive)}</td><td>E S I</td><td className="amt">{inr(L.esi)}</td></tr>
+              <tr><td>Other Allowances</td><td className="amt">{inr(L.other)}</td><td>E P F</td><td className="amt">{inr(L.epf)}</td></tr>
+              <tr><td>&nbsp;</td><td></td><td>TDS</td><td className="amt">{inr(L.tds)}</td></tr>
+              <tr><td>&nbsp;</td><td></td><td>{co.lastDeduction}</td><td className="amt">{inr(lastDed)}</td></tr>
+              <tr className="ps-total"><td className="ctr">Total Earnings</td><td className="amt">{inr(slip.gross, true)}</td><td className="ctr">Total Deductions</td><td className="amt">{inr(slip.totalDeductions, true)}</td></tr>
+              <tr className="ps-net"><td></td><td></td><td className="rgt">Net Pay</td><td className="amt">{inr(slip.net, true)}</td></tr>
+            </tbody>
+          </table>
 
-          <div className="slip-net"><span>Net pay</span><span>₹{inr(slip.net)}</span></div>
+          <div className="ps-sign">
+            <span>Prepared by:</span><span>Round Seal</span><span>Authorised Signatory</span>
+          </div>
         </div>
       )}
     </div>
