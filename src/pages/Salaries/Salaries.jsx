@@ -56,6 +56,39 @@ const CSV_COLUMNS = (days) => [
   { header: "IFSC", value: (r) => r.ifsc },
 ];
 
+// ABS WAGES: one sheet with the Actual and the Paysheet figures side by side
+// (Actual: P L LP Salary Days Amt OT HRS OT AMT Total | Paysheet: Salary, Days, Days, Amount | Deductions | Payment: Bank, Cash)
+//   Days (1st)  = Total / (Paysheet salary / working days), 2 decimals      Days (2nd) = that rounded DOWN to 0.5 (the bank days)
+//   Amount      = Paysheet per day x bank days (= Salary payable)           Total deductions = EPF + ESI + PT
+const absDays = (r, wd) => (r.paysheetSalary > 0 ? Math.round((r.totalEarnings / r.paysheetSalary) * wd * 100) / 100 : 0);
+const ABS_CSV_COLUMNS = (days, wd) => [
+  { header: "S.No", value: (r) => r.sno },
+  { header: "Emp ID", value: (r) => r.code },
+  { header: "Name", value: (r) => r.name },
+  { header: "P", value: (r) => presentDays(r) },
+  { header: "L", value: (r) => r.leave },
+  { header: "LP", value: (r) => lpDays(r, days) },
+  { header: "Salary", value: (r) => r.gross },
+  { header: "Days Amt", value: (r) => r.earned },
+  { header: "OT HRS", value: (r) => r.otHours },
+  { header: "OT AMT", value: (r) => r.otAmt },
+  { header: "Total", value: (r) => r.totalEarnings },
+  { header: "Paysheet salary", value: (r) => r.paysheetSalary },
+  { header: "Days", value: (r) => absDays(r, wd) },
+  { header: "Paid days", value: (r) => r.bankDays ?? 0 },
+  { header: "Amount", value: (r) => r.bankGross ?? 0 },
+  { header: "ADV", value: (r) => r.advance },
+  { header: "EPF", value: (r) => r.epf },
+  { header: "ESI", value: (r) => r.esi },
+  { header: "PT", value: (r) => r.pt },
+  { header: "Total deductions", value: (r) => paysheetDeductions(r) },
+  { header: "Bank", value: (r) => r.bank ?? r.net },
+  { header: "Cash", value: (r) => r.cash ?? 0 },
+  { header: "Bank Name", value: (r) => r.bankName },
+  { header: "Account number", value: (r) => r.accountNumber },
+  { header: "IFSC", value: (r) => r.ifsc },
+];
+
 // Extra paysheet reports that work exactly like the Paysheet salary report, for another staff category
 const STAFF_REPORTS = {
   adminPaysheet: { category: "Admin Staff", title: "Admin salary paysheet", file: "admin-paysheet" },
@@ -110,7 +143,7 @@ const PAYSHEET_CSV_COLUMNS = (wd) => [
 
 export default function Salaries() {
   const [month, setMonth] = useState(thisMonth());
-  const [report, setReport] = useState("actual"); // "actual" | "paysheet" | "adminPaysheet" | "fieldPaysheet" | "casuals" | "directors"
+  const [report, setReport] = useState("abs"); // opens on ABS WAGES. "abs" | "actual" | "paysheet" | "adminPaysheet" | "fieldPaysheet" | "casuals" | "directors"
   const [allEmployees, setAllEmployees] = useState([]);
   const [filters, setFilters] = useState(NO_FILTER); // Group / Unit / Category
   const [attMap, setAttMap] = useState({});
@@ -118,6 +151,7 @@ export default function Salaries() {
   const [payroll, setPayroll] = useState(null);
   const [drafts, setDrafts] = useState({}); // employeeId -> { hra, advance, pt } while typing
   const [wdDraft, setWdDraft] = useState(null);
+  const [adDraft, setAdDraft] = useState(null); // ABS WAGES: the "Days in month" box (the "Working days" box uses wdDraft)
   const [editCell, setEditCell] = useState(null); // { id, k } of the ADV / EPF / ESI cell unlocked by double-click
   const [notice, setNotice] = useState({ type: "", text: "" });
 
@@ -127,7 +161,7 @@ export default function Salaries() {
   const employees = useMemo(() => allEmployees.filter((e) => matchesFilter(e, filters)), [allEmployees, filters]);
   useEffect(() => {
     if (!month) return undefined;
-    setDrafts({}); setWdDraft(null);
+    setDrafts({}); setWdDraft(null); setAdDraft(null);
     const days = datesOfMonth(month);
     const u1 = listenAttendanceDetails(days[0], days[days.length - 1], setAttMap, fail);
     const u2 = listenEntries(month, setEntries, fail);
@@ -143,6 +177,7 @@ export default function Salaries() {
   const workingDays = payroll?.paysheetDays ?? DEFAULT_WORKING_DAYS;
   const actualDays = payroll?.actualDays ?? monthDays;
   const isActual = report === "actual";
+  const isAbs = report === "abs"; // ABS WAGES: both day boxes (Days in month + Working days)
   const isCasuals = report === "casuals";
   const isDirectors = report === "directors";
   const isStaffReport = !!STAFF_REPORTS[report]; // Admin / Field paysheet
@@ -233,26 +268,36 @@ export default function Salaries() {
     } catch (e) { fail(e); }
   };
 
-  // Save button: saves the days box for the selected report (Days in month for Actual, Working days for Paysheet)
+  // Save button: saves the days box for the selected report (Days in month for Actual, Working days for Paysheet; ABS WAGES has both)
   const saveDays = async () => {
-    if (wdDraft === null) return;
-    const n = Number(wdDraft);
-    if (!(n >= 1 && n <= 31)) return setNotice({ type: "error", text: "Days must be between 1 and 31." });
+    const patch = {};
+    const check = (v) => { const n = Number(v); return n >= 1 && n <= 31 ? n : null; };
+    if (isAbs) {
+      if (adDraft !== null) { const n = check(adDraft); if (n === null) return setNotice({ type: "error", text: "Days must be between 1 and 31." }); patch.actualDays = n; }
+      if (wdDraft !== null) { const n = check(wdDraft); if (n === null) return setNotice({ type: "error", text: "Days must be between 1 and 31." }); patch.paysheetDays = n; }
+    } else {
+      if (wdDraft === null) return;
+      const n = check(wdDraft);
+      if (n === null) return setNotice({ type: "error", text: "Days must be between 1 and 31." });
+      patch[isActual ? "actualDays" : "paysheetDays"] = n;
+    }
+    if (!Object.keys(patch).length) return;
     try {
-      await savePayrollMonth(month, { [isActual ? "actualDays" : "paysheetDays"]: n });
-      setWdDraft(null);
-      setNotice({ type: "ok", text: `${isActual ? "Days in month" : "Working days"} saved for ${monthLabel(month)}.` });
+      await savePayrollMonth(month, patch);
+      setWdDraft(null); setAdDraft(null);
+      setNotice({ type: "ok", text: `${isAbs ? "Days in month and Working days" : isActual ? "Days in month" : "Working days"} saved for ${monthLabel(month)}.` });
     } catch (e) { fail(e); }
   };
 
   // What the Excel / PDF exports contain for the selected report
   const exportInfo = () => {
-    const name = isDirectors ? "directors-paysheet" : isCasuals ? "casuals-paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].file : report === "actual" ? "salaries" : "paysheet";
-    const title = isDirectors ? "Directors paysheet" : isCasuals ? "Casuals paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : report === "actual" ? "Actual salary report" : "Paysheet salary report";
+    const name = isAbs ? "abs-wages" : isDirectors ? "directors-paysheet" : isCasuals ? "casuals-paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].file : report === "actual" ? "salaries" : "paysheet";
+    const title = isAbs ? "ABS WAGES" : isDirectors ? "Directors paysheet" : isCasuals ? "Casuals paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : report === "actual" ? "Actual salary report" : "Paysheet salary report";
     const columns = isDirectors ? DIRECTOR_CSV_COLUMNS : isCasuals ? CASUAL_CSV_COLUMNS
+      : isAbs ? ABS_CSV_COLUMNS(actualDays, workingDays)
       : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays)
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
-    const data = isDirectors ? directorRows : isCasuals ? casualRows : rows;
+    const data = isDirectors ? directorRows : isCasuals ? casualRows : isAbs ? rows.map((r, i) => ({ ...r, sno: i + 1 })) : rows;
     return { name, opts: { title, monthText: monthLabel(month), group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
@@ -346,7 +391,8 @@ export default function Salaries() {
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </label>
         <label className="field">Report
-          <select value={report} onChange={(e) => { setReport(e.target.value); setWdDraft(null); }}>
+          <select value={report} onChange={(e) => { setReport(e.target.value); setWdDraft(null); setAdDraft(null); }}>
+            <option value="abs">ABS WAGES</option>
             <option value="actual">Actual salary report</option>
             <option value="paysheet">Paysheet salary report</option>
             <option value="adminPaysheet">Admin salary paysheet</option>
@@ -356,6 +402,14 @@ export default function Salaries() {
           </select>
         </label>
         <StaffFilters employees={allEmployees} value={filters} onChange={setFilters} />
+        {isAbs && (
+          <label className="field">Days in month
+            <input type="number" min="1" max="31" style={{ width: 100 }}
+              value={adDraft ?? actualDays}
+              onChange={(e) => setAdDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") saveDays(); }} />
+          </label>
+        )}
         {!separate && (
           <label className="field">{isActual ? "Days in month" : "Working days"}
             <input type="number" min="1" max="31" style={{ width: 100 }}
@@ -364,7 +418,7 @@ export default function Salaries() {
               onKeyDown={(e) => { if (e.key === "Enter") saveDays(); }} />
           </label>
         )}
-        {!separate && <button className="btn" onClick={saveDays} disabled={wdDraft === null}>Save</button>}
+        {!separate && <button className="btn" onClick={saveDays} disabled={wdDraft === null && adDraft === null}>Save</button>}
         <button className="btn secondary" onClick={downloadPdf} disabled={!(isDirectors ? directorRows : isCasuals ? casualRows : rows).length}>Download PDF</button>
         <button className="btn secondary" onClick={exportExcel} disabled={!(isDirectors ? directorRows : isCasuals ? casualRows : rows).length}>Export Excel</button>
       </div>
@@ -383,7 +437,7 @@ export default function Salaries() {
         Group: {filters.group || "All"} &nbsp;·&nbsp; Unit: {filters.unit || "All"}
       </div>
 
-      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `Casuals paysheet — ${monthLabel(month)}` : `${report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isActual ? "days" : "working days"}: ${shownDays})`}</h2>
+      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `Casuals paysheet — ${monthLabel(month)}` : `${isAbs ? "ABS WAGES" : report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isAbs ? `days in month: ${actualDays}, working days: ${workingDays}` : `${isActual ? "days" : "working days"}: ${shownDays}`})`}</h2>
 
       {isDirectors ? (
       <div className="table-wrap">
@@ -450,6 +504,79 @@ export default function Salaries() {
                 <td className="num">{inr(casualTotal("dAmt"))}</td>
                 <td className="num">{inr(casualTotal("otAmt"))}</td>
                 <td className="num">{inr(casualTotal("total"))}</td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+      ) : isAbs ? (
+      <div className="table-wrap">
+        <table className="data pay abs">
+          <thead>
+            <tr className="grp">
+              <th colSpan={3}>Employee details</th>
+              <th colSpan={8} className="num">Actual</th>
+              <th colSpan={4} className="num">Paysheet</th>
+              <th colSpan={5} className="num">Deductions</th>
+              <th colSpan={2} className="num">Payment</th>
+            </tr>
+            <tr>
+              <th>No.</th><th>Emp ID</th><th>Name</th>
+              <th className="num">P</th><th className="num">L</th><th className="num">LP</th>
+              <th className="num">Salary</th><th className="num">Days Amt</th>
+              <th className="num">OT HRS</th><th className="num">OT AMT</th><th className="num">Total</th>
+              <th className="num">Salary</th><th className="num">Days</th><th className="num">Days</th><th className="num">Amount</th>
+              <th className="num">ADV</th><th className="num">EPF</th><th className="num">ESI</th><th className="num">PT</th><th className="num">Total</th>
+              <th className="num">Bank</th><th className="num">Cash</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.employeeId}>
+                <td>{i + 1}</td><td>{r.code}</td><td>{r.name}</td>
+                <td className="num">{presentDays(r)}</td>
+                <td className="num">{r.leave}</td>
+                <td className="num">{lpDays(r, actualDays)}</td>
+                <td className="num">{inr(r.gross)}</td>
+                <td className="num">{inr(r.earned)}</td>
+                <td className="num">{inr(r.otHours)}</td>
+                <td className="num">{inr(r.otAmt)}</td>
+                <td className="num"><strong>{inr(r.totalEarnings)}</strong></td>
+                <td className="num">{inr(r.paysheetSalary)}</td>
+                <td className="num">{inr(absDays(r, workingDays))}</td>
+                <td className="num">{inr(r.bankDays ?? 0)}</td>
+                <td className="num">{inr(r.bankGross ?? 0)}</td>
+                <td className="num">{dblCell(r, "advance")}</td>
+                <td className="num">{inr(r.epf)}</td>
+                <td className="num">{inr(r.esi)}</td>
+                <td className="num">{inr(r.pt)}</td>
+                <td className="num">{inr(paysheetDeductions(r))}</td>
+                <td className="num"><strong>{inr(r.bank ?? r.net)}</strong></td>
+                <td className="num">{inr(r.cash ?? 0)}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={22} className="empty">No employees to show for this month yet.</td></tr>}
+          </tbody>
+          {rows.length > 0 && (
+            <tfoot>
+              <tr>
+                <td colSpan={3}>Total ({rows.length})</td>
+                <td colSpan={3}></td>
+                <td className="num">{inr(total("gross"))}</td>
+                <td className="num">{inr(total("earned"))}</td>
+                <td className="num">{inr(total("otHours"))}</td>
+                <td className="num">{inr(total("otAmt"))}</td>
+                <td className="num">{inr(total("totalEarnings"))}</td>
+                <td className="num">{inr(total("paysheetSalary"))}</td>
+                <td colSpan={2}></td>
+                <td className="num">{inr(total("bankGross"))}</td>
+                <td className="num">{inr(total("advance"))}</td>
+                <td className="num">{inr(total("epf"))}</td>
+                <td className="num">{inr(total("esi"))}</td>
+                <td className="num">{inr(total("pt"))}</td>
+                <td className="num">{inr(rows.reduce((t, r) => t + paysheetDeductions(r), 0))}</td>
+                <td className="num">{inr(rows.reduce((t, r) => t + (r.bank ?? r.net), 0))}</td>
+                <td className="num">{inr(total("cash"))}</td>
               </tr>
             </tfoot>
           )}

@@ -13,3 +13,6 @@
 }
 .adv-cell{cursor:pointer;display:inline-block;min-width:48px;padding:4px 6px;border-radius:6px}
 .adv-cell:hover{background:rgba(0,0,0,.05)}
+/* ABS WAGES: grouped header row (Actual / Paysheet / Deductions / Payment) */
+table.abs tr.grp th { text-align: center; border-bottom: 1px solid var(--border); }
+table.abs th, table.abs td { white-space: nowrap; }

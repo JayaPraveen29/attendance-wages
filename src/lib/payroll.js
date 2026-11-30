@@ -24,6 +24,7 @@ import { usesLeaveSanctioned } from "./attendance";
 //   PT                     = by Paysheet salary slab (editable per row)
 //   EPF                    = 12% of Paysheet salary, capped at the 25,000 wage ceiling (max 3,000), if Paysheet salary is 25,000 or less,
 //                            or if "EPF applicable" is ticked on the employee (even above 25,000)
+//                            Admin Staff: the 12% is taken on Salary payable (capped at 25,000) instead of Paysheet salary
 //   ESI                    = 0.75% of Salary payable (Bank gross), only if Paysheet salary is 21,000 or less
 //
 //   Bank / Cash split:
@@ -94,7 +95,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
   // Everyone else: Actual salary / days in month * paid days.
   const isStaff = usesLeaveSanctioned(employee);
   const earned = isStaff
-    ? Math.round((paysheetSalary / wd) * paidDays)
+    ? Math.round((paysheetSalary / wd) * Math.min(paidDays, wd))   // paid days never go above the working days, so pay never exceeds the Paysheet salary
     : Math.round((gross / divisor) * paidDays);              // Salary payable, on Actual Salary
   const otHours = num(e.otHours);
   const otAmt = Math.round((gross / divisor / OT_HOURS_PER_DAY) * otHours); // OT is on Actual Salary
@@ -116,8 +117,9 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     : Math.round(perDay * bankDays);
   // ESI is worked out on Salary payable (= Bank gross); EPF on the Paysheet salary (capped at 25,000)
   const epfApplies = paysheetSalary <= EPF_PAYSHEET_LIMIT || employee.epf === true;
-  // EPF is worked out on the Paysheet salary (not on Salary payable), capped at the wage ceiling (25,000 from Sep 2026).
-  const epf = epfApplies ? Math.round(Math.min(paysheetSalary, epfCapFor(month)) * EPF_RATE) : 0;
+  // EPF base: Admin Staff -> Salary payable (Bank gross); everyone else -> Paysheet salary. Capped at the wage ceiling (25,000 from Sep 2026).
+  const epfBase = employee.category === "Admin Staff" ? bankGross : paysheetSalary;
+  const epf = epfApplies ? Math.round(Math.min(epfBase, epfCapFor(month)) * EPF_RATE) : 0;
   const esi = paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.round(bankGross * ESI_RATE) : 0;
   const bank = r2(bankGross - pt - epf - esi);                // Bank = Bank gross - PT - EPF - ESI
   const cash = roundTo10(totalEarnings - bankGross - advance); // Cash = Total - Bank gross - Adv, nearest 10 (EPF / ESI already come off the bank amount)
