@@ -204,13 +204,26 @@ export default function Salaries() {
 
   // Actual and Paysheet salary reports list Workers; the Admin / Field salary paysheets list Admin Staff / Field Staff (same paysheet logic)
   const staffCategory = STAFF_REPORTS[report]?.category || "Workers";
+  // The Paysheet salary calculation is the only place EPF / ESI / PT are worked out (EPF on Salary payable).
+  // The Actual salary report does NOT calculate them: it copies EPF, ESI, PT (and the Bank / deduction figures that follow
+  // from them) straight from the Paysheet calculation of the same employee.
   const rows = useMemo(() => {
     return employees
       .filter((e) => e.category === staffCategory)
       .filter((e) => e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean)))
-      .map((e) => computeRow({ employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, epfOn: isAbs || report === "paysheet" ? "payable" : isActual ? "total" : undefined, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } }))
+      .map((e) => {
+        const args = { employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } };
+        const paysheet = computeRow({ ...args, epfOn: isAbs || isActual || report === "paysheet" ? "payable" : undefined }); // the paysheet figures (Field paysheet keeps its own base)
+        if (!isActual) return paysheet;
+        const actual = computeRow(args);                            // Actual: days, amounts, OT, Total
+        return {
+          ...actual,
+          epf: paysheet.epf, esi: paysheet.esi, pt: paysheet.pt,    // taken from the Paysheet report, not calculated here
+          bank: paysheet.bank, net: paysheet.net, totalDeductions: paysheet.totalDeductions,
+        };
+      })
       .sort(byCode);
-  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isAbs, isActual, report]);
+  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, report]);
 
   const total = (k) => sumRows(rows, k);
 

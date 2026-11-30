@@ -1,10 +1,4 @@
-// lib/payroll.js
-//
-// Pure payroll maths + Firestore access. All the rules live at the top so they
-// are easy to change.
-//
-//   payroll/{YYYY-MM}        { workingDays, finalized, finalizedBy, finalizedAt, snapshot[], editedAfterFinalize }
-//   payrollEntries/{YYYY-MM}_{employeeId} { month, employeeId, hra, advance, pt (override or null) }
+
 
 import {
   collection, doc, setDoc, onSnapshot, query, where, serverTimestamp,
