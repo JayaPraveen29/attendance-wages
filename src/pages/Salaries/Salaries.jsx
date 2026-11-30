@@ -208,9 +208,9 @@ export default function Salaries() {
     return employees
       .filter((e) => e.category === staffCategory)
       .filter((e) => e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean)))
-      .map((e) => computeRow({ employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, epfOnPayable: isAbs, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } }))
+      .map((e) => computeRow({ employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, epfOn: isAbs || report === "paysheet" ? "payable" : isActual ? "total" : undefined, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } }))
       .sort(byCode);
-  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isAbs]);
+  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isAbs, isActual, report]);
 
   const total = (k) => sumRows(rows, k);
 
