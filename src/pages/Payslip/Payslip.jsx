@@ -17,16 +17,23 @@ const COMPANIES = {
     cls: "siec",
     name: "SIEC India Private Limited",
     address: ["Unit-2, RS No.: 512-513, NH-30", "A Konduru – 521 226, A Konduru Mandal", "NTR Dist., Andhra Pradesh"],
+    unit1Address: ["32-9-7, Madhu Gardens,", "Mohalrajpuram, Vijayawada – 520 010"],
     lastDeduction: "Advance",
   },
   ST: {
     cls: "st",
     name: "Standard Industrial Engineering Company",
     address: ["Unit-2, RS No.: 311/1, NH-30", "Krishnaraopalem – 521 226", "A Konduru Mandal, NTR Dist., Andhra Pradesh"],
+    unit1Address: ["32-9-6A, Madhu Gardens,", "Mohalrajpuram, Vijayawada – 520 010"],
     lastDeduction: "Others",
   },
 };
-const companyOf = (emp) => COMPANIES[String(emp?.group || "").trim().toUpperCase()] || COMPANIES.SIEC;
+// Unit 1 employees get the Vijayawada address; everyone else keeps the Unit-2 address
+const companyOf = (emp) => {
+  const c = COMPANIES[String(emp?.group || "").trim().toUpperCase()] || COMPANIES.SIEC;
+  const isUnit1 = (String(emp?.unit || "").match(/\d+/) || [])[0] === "1";
+  return isUnit1 ? { ...c, address: c.unit1Address } : c;
+};
 
 export default function Payslip() {
   const [month, setMonth] = useState(thisMonth());

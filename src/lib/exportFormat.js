@@ -13,19 +13,21 @@ export function headingLines({ title, monthText, group, unit }) {
 }
 
 // Company heading printed at the very top of the salary reports and on payslips.
-// The first address line starts with the unit, taken from the Unit dropdown / the employee's Unit
-// ("Unit 1" -> "Unit-1", "Unit 2" -> "Unit-2"). With no unit chosen that prefix is left out.
+// The first address line starts with the unit only for Unit 2 ("Unit 2" -> "Unit-2"); Unit 1 and no unit chosen have no prefix.
 // Reports show it only when the Group is SIEC or ST (nothing for "All" or any other group).
 export const COMPANY_HEADINGS = {
   SIEC: {
     name: "SIEC India Private Limited",
     line1: "RS No.: 512-513, NH-30",
     address: ["A Konduru – 521 226, A Konduru Mandal", "NTR Dist., Andhra Pradesh"],
+    // Unit 1 is at a different address (Vijayawada); Unit 2 / no unit keeps the address above
+    unit1: ["32-9-7, Madhu Gardens,", "Mohalrajpuram, Vijayawada – 520 010"],
   },
   ST: {
     name: "Standard Industrial Engineering Company",
     line1: "RS No.: 311/1, NH-30",
     address: ["Krishnaraopalem – 521 226", "A Konduru Mandal, NTR Dist., Andhra Pradesh"],
+    unit1: ["32-9-6A, Madhu Gardens,", "Mohalrajpuram, Vijayawada – 520 010"],
   },
 };
 const unitPrefix = (unit) => {
@@ -34,14 +36,18 @@ const unitPrefix = (unit) => {
 };
 // Heading printed above the table:
 //   no Group chosen ("All")  -> just "SIEC GROUP"
-//   Group SIEC or ST         -> the full company letterhead (name + address; first address line starts with the chosen Unit)
+//   Group SIEC or ST         -> the full company letterhead (name + address; first address line starts with "Unit-2" for Unit 2 only)
+//                               Unit 1 has its own address (Vijayawada); Unit 2 / no unit chosen keeps the Konduru address
 //   any other Group          -> nothing
 // -> { name, address: [...] } or null
 export const companyHeading = (group, unit) => {
   const g = String(group || "").trim().toUpperCase();
   if (!g || g === "ALL") return { name: "SIEC GROUP", address: [] };
   const c = COMPANY_HEADINGS[g];
-  return c ? { name: c.name, address: [unitPrefix(unit) + c.line1, ...c.address] } : null;
+  if (!c) return null;
+  // Unit 1 -> its own Vijayawada address; Unit 2 (or no unit chosen) -> the usual address
+  if (/\d+/.test(String(unit || "")) && String(unit).match(/\d+/)[0] === "1") return { name: c.name, address: [...c.unit1] };
+  return { name: c.name, address: [unitPrefix(unit) + c.line1, ...c.address] };
 };
 
 // Words under the table in the PDF: left, centre, right.
