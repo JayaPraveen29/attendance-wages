@@ -1,7 +1,8 @@
 // pages/Payslip/Payslip.jsx — pick a month and an employee name, get that month's payslip
 // in the company payslip form (letterhead by Group: SIEC / ST).
 import { useEffect, useMemo, useState } from "react";
-import { listenEmployees } from "../../lib/employees";
+import { listenEmployees, isCasualEmp } from "../../lib/employees";
+import StaffFilters, { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
 import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
 import { listenEntries, listenPayrollMonth, DEFAULT_WORKING_DAYS } from "../../lib/payroll";
 import { buildPayslip } from "../../lib/payslip";
@@ -28,7 +29,7 @@ const COMPANIES = {
     lastDeduction: "Others",
   },
 };
-
+// Unit 1 employees get the Vijayawada address; everyone else keeps the Unit-2 address
 const companyOf = (emp) => {
   const c = COMPANIES[String(emp?.group || "").trim().toUpperCase()] || COMPANIES.SIEC;
   const isUnit1 = (String(emp?.unit || "").match(/\d+/) || [])[0] === "1";
@@ -39,6 +40,7 @@ export default function Payslip() {
   const [month, setMonth] = useState(thisMonth());
   const [employees, setEmployees] = useState([]);
   const [empId, setEmpId] = useState("");
+  const [filters, setFilters] = useState(NO_FILTER); // Group / Unit / Category
   const [attMap, setAttMap] = useState({});
   const [entries, setEntries] = useState({});
   const [payroll, setPayroll] = useState(null);
@@ -54,7 +56,16 @@ export default function Payslip() {
     return () => { u1(); u2(); u3(); };
   }, [month]);
 
-  const emp = employees.find((e) => e.id === empId);
+  // Casuals get no payslip: they are left out of the lists, so a person who is listed both as a regular employee and as a casual
+  // appears here once (as the regular employee). The Group / Unit / Category dropdowns narrow the Employee name list.
+  const staff = useMemo(() => employees.filter((e) => !isCasualEmp(e)), [employees]);
+  const shown = useMemo(
+    () => staff.filter((e) => matchesFilter(e, filters)).sort((a, b) =>
+      String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) || String(a.name ?? "").localeCompare(String(b.name ?? ""))),
+    [staff, filters],
+  );
+  const changeFilters = (f) => { setFilters(f); setEmpId(""); };   // a new filter starts with no employee chosen
+  const emp = shown.find((e) => e.id === empId);
   const co = companyOf(emp);
 
   const slip = useMemo(() => {
@@ -76,7 +87,7 @@ export default function Payslip() {
     });
   }, [emp, attMap, entries, payroll, month]);
 
- 
+  // ST has "Others" where SIEC has "Advance" as the last deduction line
   const L = slip?.lines;
   const lastDed = L ? L.advance : 0;
 
@@ -89,10 +100,11 @@ export default function Payslip() {
         <label className="field">Month
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </label>
+        <StaffFilters employees={staff} value={filters} onChange={changeFilters} hideCasuals />
         <label className="field">Employee name
           <select value={empId} onChange={(e) => setEmpId(e.target.value)} style={{ minWidth: 260 }}>
             <option value="">Select an employee…</option>
-            {employees.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.code})</option>)}
+            {shown.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.code})</option>)}
           </select>
         </label>
         <button className="btn secondary" onClick={() => window.print()} disabled={!slip}>Print payslip</button>

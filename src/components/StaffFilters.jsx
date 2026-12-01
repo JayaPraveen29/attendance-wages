@@ -18,7 +18,8 @@ export const noFilterChosen = (f) => !f.group && !f.unit && !f.category;
 
 const uniq = (list) => [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
-export default function StaffFilters({ employees, value, onChange }) {
+// hideCasuals: leave "Casuals" out of the Group list (e.g. the Payslip page, where casuals get no payslip)
+export default function StaffFilters({ employees, value, onChange, hideCasuals = false }) {
   const set = (key) => (ev) => onChange({ ...value, [key]: ev.target.value });
   const onGroup = (ev) => {
     const group = ev.target.value;
@@ -32,7 +33,7 @@ export default function StaffFilters({ employees, value, onChange }) {
       <label className="field">Group
         <select className="staff-filter" value={value.group} onChange={onGroup}>
           <option value="">All groups</option>
-          {uniq([CASUALS_GROUP, ...employees.map(groupOf)]).map((g) => <option key={g} value={g}>{g}</option>)}
+          {uniq([...(hideCasuals ? [] : [CASUALS_GROUP]), ...employees.filter((e) => !hideCasuals || !isCasualEmp(e)).map(groupOf)]).map((g) => <option key={g} value={g}>{g}</option>)}
         </select>
       </label>
       {!isCasualsGroup && (
