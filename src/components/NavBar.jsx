@@ -1,8 +1,8 @@
 // components/NavBar.jsx
 // Sidebar on desktop, hamburger drawer on mobile. Links come from ONE list.
 
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
   canManageEmployees, canApprove, canUseSalaries, roleLabel,
@@ -10,6 +10,8 @@ import {
 import "./NavBar.css";
 
 const BRAND = "Payroll Management";
+// pages that live under the Reports button
+const REPORT_PATHS = ["/salaries", "/epf", "/esi", "/professional-tax", "/payslip"];
 
 const ICONS = {
   attendance: <path d="M8 2v3M16 2v3M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm4 11 2 2 4-4" />,
@@ -20,6 +22,7 @@ const ICONS = {
   esi: <path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10zM12 9v5M9.5 11.5h5" />,
   ptax: <path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" />,
   payslip: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
+  reports: <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13h8M8 17h8M8 9h3" />,
   biodata: <path d="M4 4h16v16H4zM9 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm-3 6c0-2 1.5-3 3-3s3 1 3 3M14 8h4M14 12h4" />,
   approvals: <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6zm-3 9 2.2 2.2L15.5 10" />,
 };
@@ -33,23 +36,52 @@ const initials = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) 
 export default function NavBar() {
   const { profile, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  // the Reports group opens by itself when one of its pages is showing
+  const onReportPage = REPORT_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const [reportsOpen, setReportsOpen] = useState(onReportPage);
+  useEffect(() => { if (onReportPage) setReportsOpen(true); }, [onReportPage]);
   if (!profile) return null;
 
   const links = [
     { to: "/attendance", label: "Attendance", icon: "attendance", show: true },
     { to: "/employees/new", label: "Create employee", icon: "create", show: canManageEmployees(profile) },
     { to: "/employees", label: "Manage employees", icon: "employees", show: canManageEmployees(profile), end: true },
-    { to: "/salaries", label: "Salaries", icon: "salaries", show: canUseSalaries(profile) },
-    { to: "/epf", label: "EPF", icon: "epf", show: canUseSalaries(profile) },
-    { to: "/esi", label: "ESI", icon: "esi", show: canUseSalaries(profile) },
-    { to: "/professional-tax", label: "Professional tax", icon: "ptax", show: canUseSalaries(profile) },
-    { to: "/payslip", label: "Payslip", icon: "payslip", show: canUseSalaries(profile) },
+    {
+      label: "Reports", icon: "reports", show: canUseSalaries(profile),
+      children: [
+        { to: "/salaries", label: "Salaries", icon: "salaries" },
+        { to: "/epf", label: "EPF", icon: "epf" },
+        { to: "/esi", label: "ESI", icon: "esi" },
+        { to: "/professional-tax", label: "Professional tax", icon: "ptax" },
+        { to: "/payslip", label: "Payslip", icon: "payslip" },
+      ],
+    },
     { to: "/biodata", label: "List of employees", icon: "biodata", show: canManageEmployees(profile) },
     { to: "/approvals", label: "Approvals", icon: "approvals", show: canApprove(profile) },
   ].filter((l) => l.show);
 
   const close = () => setMenuOpen(false);
   const cls = ({ isActive }) => (isActive ? "active" : "");
+  // one list for the sidebar and the mobile drawer; "Reports" is a button that opens its pages underneath
+  const renderLinks = (onNavigate) => links.map((l) => (l.children ? (
+    <div key={l.label} className="nav-group">
+      <button type="button" className={`nav-group-btn ${onReportPage ? "has-active" : ""}`}
+        onClick={() => setReportsOpen((o) => !o)} aria-expanded={reportsOpen}>
+        <Icon name={l.icon} />{l.label}
+        <svg className={`nav-chevron ${reportsOpen ? "open" : ""}`} viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {reportsOpen && (
+        <div className="nav-sub">
+          {l.children.map((c) => (
+            <NavLink key={c.to} to={c.to} className={cls} onClick={onNavigate}><Icon name={c.icon} />{c.label}</NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  ) : (
+    <NavLink key={l.to} to={l.to} end={l.end} className={cls} onClick={onNavigate}><Icon name={l.icon} />{l.label}</NavLink>
+  )));
   const who = (
     <span className="who">
       <span className="avatar">{initials(profile.name)}</span>
@@ -64,9 +96,7 @@ export default function NavBar() {
           <span className="sidebar-brand-name">{BRAND}</span>
         </div>
         <nav className="sidebar-links">
-          {links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end} className={cls}><Icon name={l.icon} />{l.label}</NavLink>
-          ))}
+          {renderLinks()}
         </nav>
         <div className="sidebar-user">
           <span className="sidebar-role">{who}</span>
@@ -91,9 +121,7 @@ export default function NavBar() {
         </div>
         <div className="mobile-drawer-divider"></div>
         <nav className="mobile-drawer-links">
-          {links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end} className={cls} onClick={close}><Icon name={l.icon} />{l.label}</NavLink>
-          ))}
+          {renderLinks(close)}
         </nav>
         <div className="mobile-drawer-user">
           <span className="mobile-drawer-role">{who}</span>

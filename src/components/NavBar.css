@@ -679,3 +679,33 @@ a.active .nav-icon { color: var(--accent); opacity: 1; }
 .who-text small { color: rgba(255, 255, 255, .65); font-size: 12.5px; }
 .sidebar-logout, .mobile-drawer-logout { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid rgba(255, 255, 255, .2); }
 .sidebar-logout:hover, .mobile-drawer-logout:hover { background: rgba(255, 255, 255, .2); }
+
+
+/* ---- Reports group + sidebar fitted to the screen ---- */
+/* the sidebar is exactly the screen height; the link list shrinks / scrolls inside it, so Logout is always visible */
+.sidebar { height: 100vh; height: 100dvh; overflow: hidden; }
+.sidebar-links { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.nav-group { display: flex; flex-direction: column; gap: 4px; }
+.nav-group-btn {
+  display: flex; align-items: center; gap: 11px; width: 100%; box-sizing: border-box; text-align: left; cursor: pointer;
+  background: transparent; border: 0; border-left: 3px solid transparent; border-radius: var(--radius);
+  color: rgba(255, 255, 255, .75); font: inherit; font-size: 14px; font-weight: 500; padding: 10px 12px;
+  transition: background .2s ease, color .2s ease;
+}
+.nav-group-btn:hover, .nav-group-btn.has-active { color: #fff; background: rgba(255, 255, 255, .08); }
+.nav-group-btn.has-active { border-left-color: var(--accent); }
+.nav-group-btn.has-active .nav-icon { color: var(--accent); opacity: 1; }
+.nav-chevron { margin-left: auto; flex-shrink: 0; transition: transform .2s ease; }
+.nav-chevron.open { transform: rotate(180deg); }
+.nav-sub { display: flex; flex-direction: column; gap: 2px; margin-left: 14px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .15); }
+.nav-sub a { font-size: 13.5px; padding: 8px 10px; }
+.mobile-drawer .nav-group-btn { font-size: 15px; padding: 12px 14px; }
+.mobile-drawer .nav-sub a { font-size: 14.5px; padding: 10px 12px; }
+/* short screens: tighter spacing so everything still fits without scrolling */
+@media (max-height: 760px) {
+  .sidebar { padding: 14px 12px; gap: 12px; }
+  .sidebar-brand::after { margin-top: 8px; }
+  .sidebar-links { gap: 2px; }
+  .sidebar-links a, .nav-group-btn { padding: 7px 10px; }
+  .nav-sub a { padding: 6px 10px; }
+}
