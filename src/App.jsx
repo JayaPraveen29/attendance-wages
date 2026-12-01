@@ -9,6 +9,9 @@ import Attendance from "./pages/Attendance/Attendance";
 import CreateEmployee from "./pages/CreateEmployee/CreateEmployee";
 import ManageEmployees from "./pages/ManageEmployees/ManageEmployees";
 import Salaries from "./pages/Salaries/Salaries";
+import Epf from "./pages/Epf/Epf";
+import Esi from "./pages/Esi/Esi";
+import ProfessionalTax from "./pages/ProfessionalTax/ProfessionalTax";
 import Payslip from "./pages/Payslip/Payslip";
 import Biodata from "./pages/Biodata/Biodata";
 import Approvals from "./pages/Approvals/Approvals";
@@ -53,6 +56,9 @@ function AppRoutes() {
       {page("/employees/new", CreateEmployee, canManageEmployees)}
       {page("/employees", ManageEmployees, canManageEmployees)}
       {page("/salaries", Salaries, canUseSalaries)}
+      {page("/epf", Epf, canUseSalaries)}
+      {page("/esi", Esi, canUseSalaries)}
+      {page("/professional-tax", ProfessionalTax, canUseSalaries)}
       {page("/payslip", Payslip, canUseSalaries)}
       {page("/biodata", Biodata, canManageEmployees)}
       {page("/approvals", Approvals, canApprove)}

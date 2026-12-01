@@ -1,0 +1,95 @@
+// lib/exportStatutory.js — Excel / PDF for the EPF and ESI statements.
+//   spec = {
+//     headLines: ["SIEC INDIA PRIVATE LIMITED", "E P F Statement for the month of OCTOBER 2026", "Establishment ID: ..."],
+//     columns:   [{ header, value: (row) => cell, align: "left" | "right" }],
+//     rows, totals: [ one value per column, "" for none ],
+//     blocks:    [ [cell, cell, ...], ... ]   // lines under the totals, each as { cells: [...], bold }
+//   }
+import { PDF_SIGNATURES } from "./exportFormat";
+
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const show = (v) => (v === undefined || v === null ? "" : typeof v === "number" ? v.toLocaleString("en-IN") : String(v));
+
+export async function exportStatutoryXlsx(spec, filename) {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Statement");
+  const n = spec.columns.length;
+  spec.headLines.forEach((line, i) => {
+    const r = ws.addRow([line]);
+    r.font = { bold: true, size: i === 0 ? 14 : 12 };
+    ws.mergeCells(r.number, 1, r.number, n);
+    r.alignment = { horizontal: "center" };
+  });
+  ws.addRow([]);
+  const head = ws.addRow(spec.columns.map((c) => c.header));
+  head.font = { bold: true };
+  head.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
+  head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEEA" } }; });
+  spec.rows.forEach((r) => ws.addRow(spec.columns.map((c) => c.value(r))));
+  ws.addRow(spec.totals).font = { bold: true };
+  ws.addRow([]);
+  spec.blocks.forEach((b) => { const r = ws.addRow(b.cells); if (b.bold) r.font = { bold: true }; });
+  spec.columns.forEach((c, i) => {
+    const longest = Math.max(c.header.length, ...spec.rows.map((r) => String(c.value(r) ?? "").length), 8);
+    ws.getColumn(i + 1).width = Math.min(40, longest + 3);
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  saveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
+}
+
+export async function exportStatutoryPdf(spec, filename) {
+  const { jsPDF } = await import("jspdf");
+  const autoTable = (await import("jspdf-autotable")).default;
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const left = 15, right = 10;                      // wide left margin for the file holes
+  const cx = (left + pageW - right) / 2;
+  let y = 14;
+  spec.headLines.forEach((line, i) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(i === 0 ? 14 : 11);
+    doc.text(String(line), cx, y, { align: "center" });
+    y += i === 0 ? 6 : 5;
+  });
+  autoTable(doc, {
+    startY: y + 1,
+    head: [spec.columns.map((c) => c.header)],
+    body: spec.rows.map((r) => spec.columns.map((c) => show(c.value(r)))),
+    foot: [spec.totals.map(show)],
+    showFoot: "lastPage",
+    theme: "plain",
+    margin: { left, right, bottom: 10 },
+    styles: { font: "helvetica", fontSize: 8, cellPadding: 1, textColor: [0, 0, 0] },
+    headStyles: { fontStyle: "bold", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
+    footStyles: { fontStyle: "bold", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
+    columnStyles: Object.fromEntries(spec.columns.map((c, i) => [i, { halign: c.align === "left" ? "left" : "right" }])),
+    didParseCell: (d) => { if (d.section !== "body" && spec.columns[d.column.index].align !== "left") d.cell.styles.halign = "right"; },
+  });
+  // lines under the totals (A/c No. ... / Company Contribution ... / Total), on the same column widths as the table above
+  const widths = doc.lastAutoTable.columns.map((c) => c.width);
+  autoTable(doc, {
+    startY: doc.lastAutoTable.finalY + 4,
+    body: spec.blocks.map((b) => b.cells.map(show)),
+    theme: "plain",
+    margin: { left, right, bottom: 10 },
+    styles: { font: "helvetica", fontSize: 8, cellPadding: 1, textColor: [0, 0, 0], overflow: "visible" },
+    columnStyles: Object.fromEntries(widths.map((w, i) => [i, { cellWidth: w, halign: i < 2 ? "left" : "right" }])),
+    didParseCell: (d) => { if (spec.blocks[d.row.index]?.bold) d.cell.styles.fontStyle = "bold"; },
+  });
+  let sy = doc.lastAutoTable.finalY + 14;
+  if (sy > pageH - 12) { doc.addPage(); sy = 25; }
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.text(PDF_SIGNATURES.left, left, sy);
+  doc.text(PDF_SIGNATURES.center, cx, sy, { align: "center" });
+  doc.text(PDF_SIGNATURES.right, pageW - right, sy, { align: "right" });
+  doc.save(filename);
+}

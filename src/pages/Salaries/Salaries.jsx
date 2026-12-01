@@ -14,6 +14,9 @@ import { companyHeading } from "../../lib/exportFormat";
 import StaffFilters, { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
 import "./Salaries.css";
 
+// cells that can be typed over by hand; empty = automatic
+const OVERRIDE_KEYS = ["epf", "esi"];
+
 const inr = (n) => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 // Present shown on the sheet = full days + half of each half day (e.g. 20 + 2 half days = 21)
@@ -281,7 +284,8 @@ export default function Salaries() {
     const v = drafts[id]?.[k];
     if (v === undefined) return;
     try {
-      await saveEntry(month, id, { [k]: v === "" ? 0 : Number(v) });
+      // EPF / ESI: leaving the box empty goes back to the automatic figure (saved as ""); everything else saves 0
+      await saveEntry(month, id, { [k]: v === "" ? (OVERRIDE_KEYS.includes(k) ? "" : 0) : Number(v) });
       setDrafts((d) => { const n = { ...d, [id]: { ...d[id] } }; delete n[id][k]; return n; });
     } catch (e) { fail(e); }
   };
@@ -373,7 +377,7 @@ export default function Salaries() {
     if (editCell && editCell.id === r.employeeId && editCell.k === k) {
       return (
         <input
-          className="cell-input" type="number" min="0" step="0.01" autoFocus placeholder="0"
+          className="cell-input" type="number" min="0" step="0.01" autoFocus placeholder={String(r[k] ?? 0)}
           value={merged(r.employeeId)[k] ?? ""}
           onChange={(e) => setDraft(r.employeeId, k, e.target.value)}
           onBlur={() => { commit(r.employeeId, k); setEditCell(null); }}
@@ -382,7 +386,9 @@ export default function Salaries() {
       );
     }
     return (
-      <span className="adv-cell" title="Double-click to edit" onDoubleClick={() => setEditCell({ id: r.employeeId, k })}>
+      <span className="adv-cell" style={r[`${k}Overridden`] ? { fontWeight: 700 } : undefined}
+        title={r[`${k}Overridden`] ? "Typed by hand (double-click to change; clear it to go back to automatic)" : "Double-click to edit"}
+        onDoubleClick={() => setEditCell({ id: r.employeeId, k })}>
         {inr(r[k])}
       </span>
     );
@@ -576,8 +582,8 @@ export default function Salaries() {
                 <td className="num">{inr(r.bankDays ?? 0)}</td>
                 <td className="num">{inr(r.bankGross ?? 0)}</td>
                 <td className="num">{dblCell(r, "advance")}</td>
-                <td className="num">{inr(r.epf)}</td>
-                <td className="num">{inr(r.esi)}</td>
+                <td className="num">{dblCell(r, "epf")}</td>
+                <td className="num">{dblCell(r, "esi")}</td>
                 <td className="num">{inr(r.pt)}</td>
                 <td className="num">{inr(paysheetDeductions(r))}</td>
                 <td className="num"><strong>{inr(r.bank ?? r.net)}</strong></td>
@@ -638,8 +644,8 @@ export default function Salaries() {
                 <td className="num">{inr(r.otAmt)}</td>
                 <td className="num"><strong>{inr(r.totalEarnings)}</strong></td>
                 <td className="num">{dblCell(r, "advance")}</td>
-                <td className="num">{inr(r.epf)}</td>
-                <td className="num">{inr(r.esi)}</td>
+                <td className="num">{dblCell(r, "epf")}</td>
+                <td className="num">{dblCell(r, "esi")}</td>
                 <td className="num">{inr(r.pt)}</td>
                 <td className="num"><strong>{inr(r.bank ?? r.net)}</strong></td>
                 <td className="num">{inr(r.cash ?? 0)}</td>
@@ -690,8 +696,8 @@ export default function Salaries() {
                 <td className="num">{isStaffReport ? staffLp(r, workingDays) : paysheetLp(r, workingDays)}</td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
                 <td className="num">{payableCell(r)}</td>
-                <td className="num">{inr(r.epf)}</td>
-                <td className="num">{inr(r.esi)}</td>
+                <td className="num">{dblCell(r, "epf")}</td>
+                <td className="num">{dblCell(r, "esi")}</td>
                 <td className="num">{inr(r.pt)}</td>
                 <td className="num">{inr(paysheetDeductions(r))}</td>
                 <td className="num"><strong>{inr(r.bank ?? r.net)}</strong></td>

@@ -14,6 +14,7 @@ import { usesLeaveSanctioned } from "./attendance";
 //   OT amount              = ROUND(Actual salary / 30 / 8 * OT hours, 0)
 //   Total                  = Salary payable + OT, rounded to nearest 10
 //   PT                     = by Paysheet salary slab (editable per row)
+//   EPF / ESI / PT can also be typed over by hand (double-click the cell; clear it to go back to automatic)
 //   EPF                    = 12% of Paysheet salary, capped at the 25,000 wage ceiling (max 3,000), if Paysheet salary is 25,000 or less,
 //                            or if "EPF applicable" is ticked on the employee (even above 25,000)
 //                            Admin Staff: the 12% is taken on Salary payable (capped at 25,000) instead of Paysheet salary
@@ -50,7 +51,7 @@ export const ESI_PAYSHEET_LIMIT = 21000;
 export const ESI_RATE = 0.0075;         // 0.75% employee share
 export const ESI_WAGE_CAP = 21000;      // contribution is calculated on at most this much
 
-// Professional Tax by monthly GROSS salary (as used in the paysheet).
+// Professional Tax slabs. The PT is looked up on the PAYSHEET salary (Statutory salary on the employee, or the Actual/Gross salary if that is blank).
 export const PT_SLABS = [
   { upTo: 15000, pt: 0 },
   { upTo: 20000, pt: 150 },
@@ -118,8 +119,11 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     : epfOn === "total" ? totalEarnings
     : epfOn === "payable" ? bankGross
     : paysheetSalary;
-  const epf = epfApplies ? Math.round(Math.min(epfBase, epfCapFor(month)) * EPF_RATE) : 0;
-  const esi = paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.ceil(r2(bankGross * ESI_RATE)) : 0; // any fraction rounds UP (74.1 -> 75); r2 first so 75.00000000000001 does not become 76
+  // EPF / ESI can be typed over by hand (double-click the cell); empty = automatic. Same idea as the PT override.
+  const epfOverridden = e.epf !== "" && e.epf != null;
+  const esiOverridden = e.esi !== "" && e.esi != null;
+  const epf = epfOverridden ? r2(num(e.epf)) : epfApplies ? Math.round(Math.min(epfBase, epfCapFor(month)) * EPF_RATE) : 0;
+  const esi = esiOverridden ? r2(num(e.esi)) : paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.ceil(r2(bankGross * ESI_RATE)) : 0; // any fraction rounds UP (74.1 -> 75); r2 first so 75.00000000000001 does not become 76
   const bank = r2(bankGross - pt - epf - esi);                // Bank = Bank gross - PT - EPF - ESI
   const cash = roundTo10(totalEarnings - bankGross - advance); // Cash = Total - Bank gross - Adv, nearest 10 (EPF / ESI already come off the bank amount)
 
@@ -135,7 +139,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     ifsc: employee.ifsc || "",
     gross, paysheetSalary,
     present: c.Present, halfDay: c["Half day"], hdLeave, leave: l, ls: lsShown, absent: c.Absent, lp,
-    paidDays, earned, otHours, otAmt, hra, epf, esi, pt, ptOverridden, advance,
+    paidDays, earned, otHours, otAmt, hra, epf, esi, pt, ptOverridden, epfOverridden, esiOverridden, advance,
     totalEarnings, totalDeductions,
     perDay: r2(perDay), bankDays, bankGross, payableOverridden, bank, cash,
     net: r2(bank + cash),                                      // total actually paid out (Bank + Cash)
