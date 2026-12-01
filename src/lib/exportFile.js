@@ -81,7 +81,8 @@ export async function exportXlsx(opts, filename) {
 // landscape -> the table is moved down (wide top margin).
 export const PDF_FILING_SPACE_MM = 15;
 const landscapeTop = (portrait) => (portrait ? 10 : 10 + PDF_FILING_SPACE_MM); // top margin on pages after the first
-export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape" }) {
+// compact: true -> smaller text, tight cell padding and a table only as wide as its content (used for WAGES-ABS, which has many columns)
+export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false }) {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
 
@@ -125,13 +126,15 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     foot: [totalsRow(cols, rows).map(show)],
     showFoot: "lastPage",
     theme: "grid",
+    tableWidth: compact ? "wrap" : "auto",
     margin: { left, right: margin, top: landscapeTop(portrait), bottom: 10 },
-    styles: { font: "helvetica", fontSize: 7.5, cellPadding: 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
-    headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold" },
+    styles: { font: "helvetica", fontSize: compact ? 6.5 : 7.5, cellPadding: compact ? { top: 1, bottom: 1, left: 1.2, right: 1.2 } : 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
+    headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold", halign: "center", valign: "middle" },
     footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold" },
     columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: textHeaders.has(c.header) ? "left" : "right" }])),
     didParseCell: (d) => {
-      if (d.section !== "body" && !textHeaders.has(cols[d.column.index].header)) d.cell.styles.halign = "right";
+      if (d.section === "head") d.cell.styles.halign = "center";   // heading row: text centred
+      else if (d.section === "foot" && !textHeaders.has(cols[d.column.index].header)) d.cell.styles.halign = "right";
     },
   });
 

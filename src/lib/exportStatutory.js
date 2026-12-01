@@ -68,10 +68,13 @@ export async function exportStatutoryPdf(spec, filename) {
     theme: "plain",
     margin: { left, right, bottom: 10 },
     styles: { font: "helvetica", fontSize: 8, cellPadding: 1, textColor: [0, 0, 0] },
-    headStyles: { fontStyle: "bold", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
+    headStyles: { fontStyle: "bold", halign: "center", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
     footStyles: { fontStyle: "bold", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
     columnStyles: Object.fromEntries(spec.columns.map((c, i) => [i, { halign: c.align === "left" ? "left" : "right" }])),
-    didParseCell: (d) => { if (d.section !== "body" && spec.columns[d.column.index].align !== "left") d.cell.styles.halign = "right"; },
+    didParseCell: (d) => {
+      if (d.section === "head") d.cell.styles.halign = "center";   // heading row: text centred
+      else if (d.section === "foot" && spec.columns[d.column.index].align !== "left") d.cell.styles.halign = "right";
+    },
   });
   // lines under the totals (A/c No. ... / Company Contribution ... / Total), on the same column widths as the table above
   const widths = doc.lastAutoTable.columns.map((c) => c.width);

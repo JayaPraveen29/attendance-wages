@@ -28,7 +28,7 @@ const COMPANIES = {
     lastDeduction: "Others",
   },
 };
-// Unit 1 employees get the Vijayawada address; everyone else keeps the Unit-2 address
+
 const companyOf = (emp) => {
   const c = COMPANIES[String(emp?.group || "").trim().toUpperCase()] || COMPANIES.SIEC;
   const isUnit1 = (String(emp?.unit || "").match(/\d+/) || [])[0] === "1";
@@ -76,7 +76,7 @@ export default function Payslip() {
     });
   }, [emp, attMap, entries, payroll, month]);
 
-  // ST has "Others" where SIEC has "Advance" as the last deduction line
+ 
   const L = slip?.lines;
   const lastDed = L ? L.advance : 0;
 

@@ -39,6 +39,7 @@ const byCode = (a, b) =>
   String(a.name ?? "").localeCompare(String(b.name ?? ""));
 
 const CSV_COLUMNS = (days) => [
+  { header: "S.No", value: (r) => r.sno },
   { header: "Emp ID", value: (r) => r.code },
   { header: "Name", value: (r) => r.name },
   { header: "P", value: (r) => presentDays(r) },
@@ -126,6 +127,7 @@ const STAFF_PAYSHEET_CSV_COLUMNS = (wd) => PAYSHEET_CSV_COLUMNS(wd).map((c) =>
     : c);
 
 const PAYSHEET_CSV_COLUMNS = (wd) => [
+  { header: "S.No", value: (r) => r.sno },
   { header: "Emp ID", value: (r) => r.code },
   { header: "Name", value: (r) => r.name },
   { header: "P", value: (r) => paysheetP(r) },
@@ -328,8 +330,9 @@ export default function Salaries() {
       : isAbs ? ABS_CSV_COLUMNS(actualDays, workingDays)
       : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays)
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
-    const data = isDirectors ? directorRows : isCasuals ? casualRows : isAbs ? rows.map((r, i) => ({ ...r, sno: i + 1 })) : rows;
-    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", monthText, group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
+    // every report carries an S.No (Casuals / Directors already number their own rows)
+    const data = isDirectors ? directorRows : isCasuals ? casualRows : rows.map((r, i) => ({ ...r, sno: i + 1 }));
+    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, monthText, group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
     const { name, opts } = exportInfo();
