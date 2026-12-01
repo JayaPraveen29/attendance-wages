@@ -61,7 +61,8 @@ const CSV_COLUMNS = (days) => [
 // (Actual: P L LP Salary Days Amt OT HRS OT AMT Total | Paysheet: Salary, Days, Days, Amount | Deductions | Payment: Bank, Cash)
 //   Days (1st)  = Total / (Paysheet salary / working days), 2 decimals      Days (2nd) = that rounded DOWN to 0.5 (the bank days)
 //   Amount      = Paysheet per day x bank days (= Salary payable)           Total deductions = EPF + ESI + PT
-const absDays = (r, wd) => (r.paysheetSalary > 0 ? Math.round((r.totalEarnings / r.paysheetSalary) * wd * 100) / 100 : 0);
+//   Both Days columns are capped at the "Working days" box (e.g. 25 entered -> never shows 28.38 for a fully present employee)
+const absDays = (r, wd) => (r.paysheetSalary > 0 ? Math.min(Math.round((r.totalEarnings / r.paysheetSalary) * wd * 100) / 100, wd) : 0);
 const ABS_CSV_COLUMNS = (days, wd) => [
   { header: "S.No", value: (r) => r.sno },
   { header: "Emp ID", value: (r) => r.code },

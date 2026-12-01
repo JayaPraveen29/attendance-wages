@@ -105,7 +105,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
 
   // ---- Bank / Cash split ----
   const perDay = paysheetSalary / wd;                         // Paysheet salary / working days
-  const bankDays = perDay > 0 ? Math.floor((totalEarnings / perDay) * 2 + 1e-9) / 2 : 0; // down to nearest 0.5
+  const bankDays = perDay > 0 ? Math.min(Math.floor((totalEarnings / perDay) * 2 + 1e-9) / 2, wd) : 0; // down to nearest 0.5, never above the Working days box (so Salary payable never exceeds the Paysheet salary)
   // Salary payable can be typed over by hand (entry.salaryPayable > 0); 0 / empty = automatic
   const payableOverridden = num(e.salaryPayable) > 0;
   const bankGross = payableOverridden ? Math.round(num(e.salaryPayable))
