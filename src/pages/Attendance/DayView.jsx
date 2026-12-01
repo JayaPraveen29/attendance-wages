@@ -30,11 +30,13 @@ export default function DayView({ employees }) {
   const [otDraft, setOtDraft] = useState({}); // employeeId -> text being typed
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const [lastBulk, setLastBulk] = useState(null); // last "Mark all unmarked ..." action: { status, cells: [[employeeId, date], ...] }, for Undo
 
   const dates = useMemo(() => datesBetween(from, to), [from, to]);
   const tooLong = dates.length > MAX_DAYS;
   const single = dates.length === 1;
 
+  useEffect(() => { setLastBulk(null); }, [from, to]); // Undo only applies to the date range it was done on
   useEffect(() => {
     setOtDraft({});
     if (!dates.length || tooLong) { setMap({}); return undefined; }
@@ -78,7 +80,20 @@ export default function DayView({ employees }) {
     if (!todo.length) return;
     if (!window.confirm(`Mark ${todo.length} unmarked day(s) as ${status}?`)) return;
     setError("");
-    try { await Promise.all(todo.map(([e, d]) => setAttendance(e.id, d, status, profile.name))); }
+    try {
+      await Promise.all(todo.map(([e, d]) => setAttendance(e.id, d, status, profile.name)));
+      setLastBulk({ status, cells: todo.map(([e, d]) => [e.id, d]) });
+    }
+    catch (e) { setError(e.message); }
+  };
+
+  // Undo the last "Mark all unmarked ..." : removes exactly the days it marked (days changed by hand since then are left as they are)
+  const undoBulk = async () => {
+    if (!lastBulk) return;
+    const cells = lastBulk.cells.filter(([id, d]) => map[`${id}_${d}`]?.status === lastBulk.status);
+    if (!window.confirm(`Undo "Mark all unmarked ${lastBulk.status}"? This removes ${cells.length} day(s).`)) return;
+    setError("");
+    try { await Promise.all(cells.map(([id, d]) => clearAttendance(id, d))); setLastBulk(null); }
     catch (e) { setError(e.message); }
   };
 
@@ -119,6 +134,9 @@ export default function DayView({ employees }) {
         </label>
         <button className="btn secondary" onClick={goToday}>Today</button>
         <button className="btn secondary" onClick={() => markAll("Present")}>Mark all unmarked Present</button>
+        <button className="btn secondary" onClick={() => markAll("Absent")}>Mark all unmarked Absent</button>
+        <button className="btn secondary" disabled={!lastBulk} onClick={undoBulk}
+          title={lastBulk ? `Undo "Mark all unmarked ${lastBulk.status}"` : "Nothing to undo"}>Undo</button>
       </div>
       {dates.length > 0 && !tooLong && (
         <p className="sub">

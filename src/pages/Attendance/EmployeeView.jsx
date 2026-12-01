@@ -31,6 +31,7 @@ export default function EmployeeView({ employees }) {
   const [otDraft, setOtDraft] = useState({}); // date -> text being typed
   const [error, setError] = useState("");
   const [busyDate, setBusyDate] = useState(null);
+  const [lastBulk, setLastBulk] = useState(null); // last "Mark all unmarked ..." : { status, empId, dates: [...] }, for Undo
 
   const active = useMemo(() => employees.filter((e) => e.active), [employees]);
   const emp = employees.find((e) => e.id === empId);
@@ -39,6 +40,7 @@ export default function EmployeeView({ employees }) {
   const days = useMemo(() => datesBetween(from, to), [from, to]);
   const tooLong = days.length > MAX_DAYS;
 
+  useEffect(() => { setLastBulk(null); }, [empId, from, to]); // Undo only applies to the employee and range it was done on
   useEffect(() => {
     setOtDraft({});
     if (!days.length || tooLong) { setMap({}); return undefined; }
@@ -90,7 +92,20 @@ export default function EmployeeView({ employees }) {
     if (!todo.length) return;
     if (!window.confirm(`Mark ${todo.length} unmarked day(s) as ${status}?`)) return;
     setError("");
-    try { await Promise.all(todo.map((d) => setAttendance(emp.id, d, status, profile.name))); }
+    try {
+      await Promise.all(todo.map((d) => setAttendance(emp.id, d, status, profile.name)));
+      setLastBulk({ status, empId: emp.id, dates: todo });
+    }
+    catch (e) { setError(e.message); }
+  };
+
+  // Undo the last "Mark all unmarked ...": removes exactly the days it marked (days changed by hand since then are left as they are)
+  const undoBulk = async () => {
+    if (!lastBulk || !emp || lastBulk.empId !== emp.id) return;
+    const dates = lastBulk.dates.filter((d) => rec(d)?.status === lastBulk.status);
+    if (!window.confirm(`Undo "Mark all unmarked ${lastBulk.status}"? This removes ${dates.length} day(s).`)) return;
+    setError("");
+    try { await Promise.all(dates.map((d) => clearAttendance(emp.id, d))); setLastBulk(null); }
     catch (e) { setError(e.message); }
   };
 
@@ -122,6 +137,9 @@ export default function EmployeeView({ employees }) {
           <input type="date" value={to} min={from} onChange={(e) => changeTo(e.target.value)} />
         </label>
         <button className="btn secondary" disabled={!emp || tooLong || !days.length} onClick={() => markAll("Present")}>Mark all unmarked Present</button>
+        <button className="btn secondary" disabled={!emp || tooLong || !days.length} onClick={() => markAll("Absent")}>Mark all unmarked Absent</button>
+        <button className="btn secondary" disabled={!lastBulk} onClick={undoBulk}
+          title={lastBulk ? `Undo "Mark all unmarked ${lastBulk.status}"` : "Nothing to undo"}>Undo</button>
       </div>
       {tooLong && <div className="msg error">Please pick a range of up to {MAX_DAYS} days.</div>}
       {error && <div className="msg error">{error}</div>}
