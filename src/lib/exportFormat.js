@@ -32,9 +32,15 @@ const unitPrefix = (unit) => {
   const n = String(unit || "").match(/\d+/);
   return n ? `Unit-${n[0]}, ` : "";
 };
-// -> { name, address: [3 lines] } or null when the group is not SIEC / ST
+// Heading printed above the table:
+//   no Group chosen ("All")  -> just "SIEC GROUP"
+//   Group SIEC or ST         -> the full company letterhead (name + address; first address line starts with the chosen Unit)
+//   any other Group          -> nothing
+// -> { name, address: [...] } or null
 export const companyHeading = (group, unit) => {
-  const c = COMPANY_HEADINGS[String(group || "").trim().toUpperCase()];
+  const g = String(group || "").trim().toUpperCase();
+  if (!g || g === "ALL") return { name: "SIEC GROUP", address: [] };
+  const c = COMPANY_HEADINGS[g];
   return c ? { name: c.name, address: [unitPrefix(unit) + c.line1, ...c.address] } : null;
 };
 

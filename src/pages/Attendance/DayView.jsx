@@ -170,7 +170,8 @@ export default function DayView({ employees }) {
                   <td>
                     {isWorker(e) ? (
                       <input
-                        type="number" min="0" step="0.5" style={{ width: 90 }}
+                        type="number" min="0" step="0.5" style={{ width: 64 }}
+                        onWheel={(ev) => ev.target.blur()} /* scrolling the page must not change the OT value */
                         value={otValue}
                         placeholder={otMixed ? "mixed" : "0"}
                         onChange={(ev) => setOtDraft({ ...otDraft, [e.id]: ev.target.value })}

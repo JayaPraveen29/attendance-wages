@@ -315,13 +315,14 @@ export default function Salaries() {
     const period = `for the month of ${monthLabel(month)}`;
     const monthText = report === "actual" ? `Actual Wages ${period}`
       : isPlainPaysheet ? `Paysheet Wages ${period}`
+      : isAbs ? `Workers wages ${period}`
       : `${isStaffReport || isDirectors ? "Salaries" : "Wages"} ${period}`;
     const columns = isDirectors ? DIRECTOR_CSV_COLUMNS : isCasuals ? CASUAL_CSV_COLUMNS
       : isAbs ? ABS_CSV_COLUMNS(actualDays, workingDays)
       : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays)
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
     const data = isDirectors ? directorRows : isCasuals ? casualRows : isAbs ? rows.map((r, i) => ({ ...r, sno: i + 1 })) : rows;
-    return { name, opts: { title: report === "actual" || isPlainPaysheet ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", monthText, group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
+    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", monthText, group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
     const { name, opts } = exportInfo();
@@ -463,7 +464,7 @@ export default function Salaries() {
         </div>
       )}
 
-      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `Casuals paysheet — ${monthLabel(month)}` : `${isAbs ? "WAGES-ABS" : report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isAbs ? `days in month: ${actualDays}, working days: ${workingDays}` : `${isActual ? "days" : "working days"}: ${shownDays}`})`}</h2>
+      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `Casuals paysheet — ${monthLabel(month)}` : isAbs ? `Workers wages for the month of ${monthLabel(month)} (days in month: ${actualDays}, working days: ${workingDays})` : `${report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isActual ? "days" : "working days"}: ${shownDays})`}</h2>
 
       {isDirectors ? (
       <div className="table-wrap">

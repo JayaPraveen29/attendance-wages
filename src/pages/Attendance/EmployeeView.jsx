@@ -167,7 +167,8 @@ export default function EmployeeView({ employees }) {
                       {worker && (
                         <td>
                           <input
-                            type="number" min="0" step="0.5" style={{ width: 90 }}
+                            type="number" min="0" step="0.5" style={{ width: 64 }}
+                        onWheel={(ev) => ev.target.blur()} /* scrolling the page must not change the OT value */
                             value={otDraft[d] ?? (r?.ot ? String(r.ot) : "")}
                             placeholder="0"
                             onChange={(ev) => setOtDraft({ ...otDraft, [d]: ev.target.value })}
