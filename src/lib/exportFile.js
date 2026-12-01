@@ -27,6 +27,10 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// "Paysheet salary" and "Total deductions" are printed on two lines so those columns stay narrow
+const TWO_LINE_HEADERS = { "Paysheet salary": "Paysheet\nsalary", "Total deductions": "Total\ndeductions" };
+const headerText = (h) => TWO_LINE_HEADERS[h] || h;
+
 // ---------- Excel ----------
 export async function makeXlsx({ title, monthText, group, unit, columns, rows }) {
   const ExcelJS = (await import("exceljs")).default;
@@ -51,15 +55,16 @@ export async function makeXlsx({ title, monthText, group, unit, columns, rows })
   });
   ws.addRow([]);
 
-  const head = ws.addRow(columns.map((c) => c.header));
+  const head = ws.addRow(columns.map((c) => headerText(c.header)));
   head.font = { bold: true };
+  head.alignment = { wrapText: true, vertical: "middle" };
   head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEEA" } }; });
 
   rows.forEach((r) => ws.addRow(columns.map((c) => c.value(r))));
   ws.addRow(totalsRow(columns, rows)).font = { bold: true };
 
   columns.forEach((c, i) => {
-    const longest = Math.max(c.header.length, ...rows.map((r) => String(c.value(r) ?? "").length));
+    const longest = Math.max(...headerText(c.header).split("\n").map((l) => l.length), ...rows.map((r) => String(c.value(r) ?? "").length));
     ws.getColumn(i + 1).width = Math.min(40, Math.max(8, longest + 2));
   });
   return wb.xlsx.writeBuffer();
@@ -115,7 +120,7 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   const textHeaders = new Set(["Emp ID", "Name", "S.No", "Bank Name", "Account number", "IFSC"]);
   autoTable(doc, {
     startY: y - 1,
-    head: [cols.map((c) => c.header)],
+    head: [cols.map((c) => headerText(c.header))],
     body: rows.map((r) => cols.map((c) => show(c.value(r)))),
     foot: [totalsRow(cols, rows).map(show)],
     showFoot: "lastPage",

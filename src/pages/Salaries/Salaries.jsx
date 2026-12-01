@@ -59,10 +59,8 @@ const CSV_COLUMNS = (days) => [
 
 // WAGES-ABS: one sheet with the Actual and the Paysheet figures side by side
 // (Actual: P L LP Salary Days Amt OT HRS OT AMT Total | Paysheet: Salary, Days, Days, Amount | Deductions | Payment: Bank, Cash)
-//   Days (1st)  = Total / (Paysheet salary / working days), 2 decimals      Days (2nd) = that rounded DOWN to 0.5 (the bank days)
+//   Days        = Total / (Paysheet salary / working days) rounded DOWN to 0.5 (the bank days; the decimal "Days" column was removed)
 //   Amount      = Paysheet per day x bank days (= Salary payable)           Total deductions = EPF + ESI + PT
-//   Both Days columns are capped at the "Working days" box (e.g. 25 entered -> never shows 28.38 for a fully present employee)
-const absDays = (r, wd) => (r.paysheetSalary > 0 ? Math.min(Math.round((r.totalEarnings / r.paysheetSalary) * wd * 100) / 100, wd) : 0);
 const ABS_CSV_COLUMNS = (days, wd) => [
   { header: "S.No", value: (r) => r.sno },
   { header: "Emp ID", value: (r) => r.code },
@@ -76,8 +74,7 @@ const ABS_CSV_COLUMNS = (days, wd) => [
   { header: "OT AMT", value: (r) => r.otAmt },
   { header: "Total", value: (r) => r.totalEarnings },
   { header: "Paysheet salary", value: (r) => r.paysheetSalary },
-  { header: "Days", value: (r) => absDays(r, wd) },
-  { header: "Paid days", value: (r) => r.bankDays ?? 0 },
+  { header: "Days", value: (r) => r.bankDays ?? 0 },
   { header: "Amount", value: (r) => r.bankGross ?? 0 },
   { header: "ADV", value: (r) => r.advance },
   { header: "EPF", value: (r) => r.epf },
@@ -224,6 +221,8 @@ export default function Salaries() {
           bank: paysheet.bank, net: paysheet.net, totalDeductions: paysheet.totalDeductions,
         };
       })
+      // a person whose Total is 0 (nothing earned, no salary payable, no advance) is not listed in the report
+      .filter((r) => !(r.totalEarnings === 0 && !(r.bankGross > 0) && !(Number(r.advance) > 0)))
       .sort(byCode);
   }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, report]);
 
@@ -252,6 +251,8 @@ export default function Salaries() {
         const otAmt = Math.round((dayRate / OT_HOURS_PER_DAY) * ot);
         return { employeeId: e.id, sno: i + 1, name: e.name, rate, days, ot, dAmt, otAmt, total: Math.round((dAmt + otAmt) / 10) * 10 };
       })
+      .filter((r) => r.total !== 0)                               // nothing earned -> not listed
+      .map((r, i) => ({ ...r, sno: i + 1 }))
   ), [employees, counts, otByEmp, entries, drafts]);
   const casualTotal = (k) => sumRows(casualRows, k);
 
@@ -269,6 +270,8 @@ export default function Salaries() {
       .map((r) => {
         return { ...r, total: r.income - r.tds };
       })
+      .filter((r) => r.total !== 0)                               // nothing to pay -> not listed
+      .map((r, i) => ({ ...r, sno: i + 1 }))
   ), [employees, entries, drafts]);
   const directorTotal = (k) => sumRows(directorRows, k);
 
@@ -543,7 +546,7 @@ export default function Salaries() {
             <tr className="grp">
               <th colSpan={3}>Employee details</th>
               <th colSpan={8} className="num">Actual</th>
-              <th colSpan={4} className="num">Paysheet</th>
+              <th colSpan={3} className="num">Paysheet</th>
               <th colSpan={5} className="num">Deductions</th>
               <th colSpan={2} className="num">Payment</th>
             </tr>
@@ -552,7 +555,7 @@ export default function Salaries() {
               <th className="num">P</th><th className="num">L</th><th className="num">LP</th>
               <th className="num">Salary</th><th className="num">Days Amt</th>
               <th className="num">OT HRS</th><th className="num">OT AMT</th><th className="num">Total</th>
-              <th className="num">Salary</th><th className="num">Days</th><th className="num">Days</th><th className="num">Amount</th>
+              <th className="num">Salary</th><th className="num">Days</th><th className="num">Amount</th>
               <th className="num">ADV</th><th className="num">EPF</th><th className="num">ESI</th><th className="num">PT</th><th className="num">Total</th>
               <th className="num">Bank</th><th className="num">Cash</th>
             </tr>
@@ -570,7 +573,6 @@ export default function Salaries() {
                 <td className="num">{inr(r.otAmt)}</td>
                 <td className="num"><strong>{inr(r.totalEarnings)}</strong></td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
-                <td className="num">{inr(absDays(r, workingDays))}</td>
                 <td className="num">{inr(r.bankDays ?? 0)}</td>
                 <td className="num">{inr(r.bankGross ?? 0)}</td>
                 <td className="num">{dblCell(r, "advance")}</td>
@@ -582,7 +584,7 @@ export default function Salaries() {
                 <td className="num">{inr(r.cash ?? 0)}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={22} className="empty">No employees to show for this month yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={21} className="empty">No employees to show for this month yet.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
@@ -595,7 +597,7 @@ export default function Salaries() {
                 <td className="num">{inr(total("otAmt"))}</td>
                 <td className="num">{inr(total("totalEarnings"))}</td>
                 <td className="num">{inr(total("paysheetSalary"))}</td>
-                <td colSpan={2}></td>
+                <td></td>
                 <td className="num">{inr(total("bankGross"))}</td>
                 <td className="num">{inr(total("advance"))}</td>
                 <td className="num">{inr(total("epf"))}</td>
@@ -673,9 +675,9 @@ export default function Salaries() {
             <tr>
               <th>Emp ID</th><th>Name</th>
               <th className="num">P</th><th className="num">{isStaffReport ? "LS" : "L"}</th><th className="num">LP</th>
-              <th className="num">Paysheet salary</th><th className="num">Salary payable</th>
+              <th className="num">Paysheet<br />salary</th><th className="num">Salary payable</th>
               <th className="num">EPF</th><th className="num">ESI</th><th className="num">PT</th>
-              <th className="num">Total deductions</th>
+              <th className="num">Total<br />deductions</th>
               <th className="num">Bank transfer</th>
             </tr>
           </thead>
