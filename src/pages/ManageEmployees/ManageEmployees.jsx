@@ -1,10 +1,10 @@
 // pages/ManageEmployees/ManageEmployees.jsx — view full details, edit, deactivate/activate, delete
 import { useEffect, useMemo, useState } from "react";
-import { listenEmployees, updateEmployee, setEmployeeActive, deleteEmployee } from "../../lib/employees";
+import { listenEmployees, updateEmployee, setEmployeeActive, deleteEmployee, CASUALS_GROUP, groupOf, isCasualEmp } from "../../lib/employees";
 import EmployeeForm from "../../components/EmployeeForm";
 
 const UNITS = ["Unit 1", "Unit 2"];
-const CATEGORIES = ["Directors", "Admin Staff", "Field Staff", "Workers", "Casuals"];
+const CATEGORIES = ["Directors", "Admin Staff", "Field Staff", "Workers"]; // Casuals is a Group, not a Category
 const isWorker = (e) => e.category === "Workers";
 // "123456789012" -> "1234 5678 9012"
 const fmtAadhar = (v) => {
@@ -55,7 +55,8 @@ export default function ManageEmployees() {
     []
   );
 
-  const groups = useMemo(() => [...new Set(employees.map((e) => e.group).filter(Boolean))].sort(), [employees]);
+  const groups = useMemo(() => [...new Set([CASUALS_GROUP, ...employees.map(groupOf)].filter(Boolean))].sort(), [employees]);
+  const casualsGroup = groupFilter === CASUALS_GROUP; // Unit / Category do not apply to casuals
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -66,12 +67,12 @@ export default function ManageEmployees() {
       .filter((e) => {
       if (show === "active" && !e.active) return false;
       if (show === "inactive" && e.active) return false;
-      if (groupFilter !== "all" && e.group !== groupFilter) return false;
-      if (unitFilter !== "all" && e.unit !== unitFilter) return false;
-      if (categoryFilter !== "all" && e.category !== categoryFilter) return false;
+      if (groupFilter !== "all" && groupOf(e) !== groupFilter) return false;
+      if (!casualsGroup && unitFilter !== "all" && e.unit !== unitFilter) return false;
+      if (!casualsGroup && categoryFilter !== "all" && e.category !== categoryFilter) return false;
       return (
         !q ||
-        [e.name, e.code, e.email, e.group, e.unit, e.category, e.designation, e.phone].some((v) => (v || "").toLowerCase().includes(q))
+        [e.name, e.code, e.email, groupOf(e), e.unit, e.category, e.designation, e.phone].some((v) => (v || "").toLowerCase().includes(q))
       );
     });
   }, [employees, search, show, groupFilter, unitFilter, categoryFilter]);
@@ -129,18 +130,22 @@ export default function ManageEmployees() {
             {groups.map((g) => <option key={g} value={g}>{g}</option>)}
           </select>
         </label>
-        <label className="field">Unit
-          <select value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
-            <option value="all">All units</option>
-            {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>
-        </label>
-        <label className="field">Category
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
-            <option value="all">All categories</option>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </label>
+        {!casualsGroup && (
+          <>
+            <label className="field">Unit
+              <select value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
+                <option value="all">All units</option>
+                {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </label>
+            <label className="field">Category
+              <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                <option value="all">All categories</option>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          </>
+        )}
         <label className="field">Show
           <select value={show} onChange={(e) => setShow(e.target.value)}>
             <option value="all">All</option><option value="active">Active</option><option value="inactive">Inactive</option>
@@ -176,7 +181,7 @@ export default function ManageEmployees() {
                 <td><input type="checkbox" checked={selectedIds.includes(e.id)} onChange={() => toggle(e.id)} aria-label={`Select ${e.name}`} /></td>
                 <td>{e.code}</td>
                 <td><strong>{e.name}</strong></td>
-                <td>{dash(e.group)}</td>
+                <td>{dash(groupOf(e))}</td>
                 <td>{dash(e.unit)}</td>
                 <td>{dash(e.category)}</td>
                 <td>{dash(e.designation)}</td>
@@ -219,7 +224,7 @@ export default function ManageEmployees() {
 
             <Section title="Employment">
               <Detail label="Employee ID" value={viewed.code} />
-              <Detail label="Group" value={viewed.group} />
+              <Detail label="Group" value={groupOf(viewed)} />
               <Detail label="Unit" value={viewed.unit} />
               <Detail label="Category" value={viewed.category} />
               <Detail label="Designation" value={viewed.designation} />

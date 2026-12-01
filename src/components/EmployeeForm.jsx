@@ -2,12 +2,13 @@ import "./EmployeeForm.css";
 // components/EmployeeForm.jsx
 // Shared by Create Employee and the Edit dialog in Manage Employees.
 import { useState } from "react";
-import { EMPTY_EMPLOYEE, validateEmployee } from "../lib/employees";
+import { EMPTY_EMPLOYEE, validateEmployee, CASUALS_GROUP, isCasualEmp } from "../lib/employees";
 
-const GROUPS = ["SIEC", "ST", "IFPL", "Giri", "Kanchan", "Murali", "Bihar", "Others"];
+const GROUPS = ["SIEC", "ST", "IFPL", "Giri", "Kanchan", "Murali", "Bihar", CASUALS_GROUP, "Others"];
 const GENDERS = ["Male", "Female"];
 const UNITS = ["Unit 1", "Unit 2"];
-const CATEGORIES = ["Directors", "Admin Staff", "Field Staff", "Workers", "Casuals"];
+// (Casuals is a Group now, not a Category: pick the Group "Casuals" and Unit / Category are not needed)
+const CATEGORIES = ["Directors", "Admin Staff", "Field Staff", "Workers"];
 // Categories that have two salaries (Salary and Paysheet salary) instead of one gross salary.
 // Change this list if the category is called something else.
 const SALARY_TYPE_CATEGORIES = ["Workers"];
@@ -52,16 +53,20 @@ const DEFAULT_EMAIL = "@gmail.com";
 const ADD_NEW = "__add_new_group__";
 
 export default function EmployeeForm({ initial, existing = [], exceptId, submitLabel, onSubmit, onCancel }) {
-  const [f, setF] = useState({ unit: "", category: "", branchName: "", postOffice: "", policeStation: "", actualSalary: "", statutorySalary: "", professionalTax: 0, otApplicable: true, ...EMPTY_EMPLOYEE, ...(initial ? {} : { email: DEFAULT_EMAIL }), ...initial });
+  const [f, setF] = useState(() => {
+    const start = { unit: "", category: "", branchName: "", postOffice: "", policeStation: "", actualSalary: "", statutorySalary: "", professionalTax: 0, otApplicable: true, ...EMPTY_EMPLOYEE, ...(initial ? {} : { email: DEFAULT_EMAIL }), ...initial };
+    // an older casual (category = Casuals, any group) opens under the Group "Casuals"
+    return isCasualEmp(start) ? { ...start, group: CASUALS_GROUP, category: "Casuals", unit: "" } : start;
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [addingGroup, setAddingGroup] = useState(false);
   const [newGroup, setNewGroup] = useState("");
   const [hiddenGroups, setHiddenGroups] = useState(loadHidden);
 
-  const needsSalaryType = SALARY_TYPE_CATEGORIES.includes(f.category);
-  const isWorker = f.category === "Workers";
-  const isCasual = f.category === "Casuals";
+  const isCasual = f.group === CASUALS_GROUP;                // Group "Casuals": no Unit / Category to choose
+  const needsSalaryType = !isCasual && SALARY_TYPE_CATEGORIES.includes(f.category);
+  const isWorker = !isCasual && f.category === "Workers";
   const pt = needsSalaryType ? professionalTax(f.statutorySalary) : 0;
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
@@ -94,8 +99,11 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
       const match = groupOptions.find((g) => g.toLowerCase() === name.toLowerCase());
       data = { ...f, group: match || name };
     }
-    if (!data.unit) return setError("Select a unit (Unit 1 or Unit 2).");
-    if (!data.category) return setError("Select a category (Directors, Admin Staff, Field Staff, Workers or Casuals).");
+    if (data.group === CASUALS_GROUP) data = { ...data, category: "Casuals", unit: "" };   // casuals: group is enough
+    else {
+      if (!data.unit) return setError("Select a unit (Unit 1 or Unit 2).");
+      if (!data.category || data.category === "Casuals") return setError("Select a category (Directors, Admin Staff, Field Staff or Workers).");
+    }
     if (SALARY_TYPE_CATEGORIES.includes(data.category)) {
       if (!(Number(data.actualSalary) > 0)) return setError("Enter the salary.");
       if (!(Number(data.statutorySalary) > 0)) return setError("Enter the paysheet amount.");
@@ -167,7 +175,10 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
     } else {
       setAddingGroup(false);
       setNewGroup("");
-      setF({ ...f, group: e.target.value });
+      const group = e.target.value;
+      // Casuals: Unit / Category are not used. Leaving Casuals clears the "Casuals" category so one must be chosen.
+      if (group === CASUALS_GROUP) setF({ ...f, group, unit: "", category: "Casuals" });
+      else setF({ ...f, group, category: f.category === "Casuals" ? "" : f.category });
     }
   };
 
@@ -226,21 +237,25 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
             <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)}  autoFocus maxLength={40} />
           </label>
         )}
-        <label className="field">Unit *
-          <select value={f.unit} onChange={set("unit")}>
-            <option value="">Select unit…</option>
-            {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>
-        </label>
-        <label className="field">Category *
-          <select
-            value={f.category}
-            onChange={(e) => setF({ ...f, category: e.target.value, })}
-          >
-            <option value="">Select category…</option>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </label>
+        {!isCasual && (
+          <>
+            <label className="field">Unit *
+              <select value={f.unit} onChange={set("unit")}>
+                <option value="">Select unit…</option>
+                {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </label>
+            <label className="field">Category *
+              <select
+                value={f.category}
+                onChange={(e) => setF({ ...f, category: e.target.value, })}
+              >
+                <option value="">Select category…</option>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          </>
+        )}
         <label className="field">Designation<input value={f.designation} onChange={set("designation")} /></label>
         {!needsSalaryType && !isCasual && (
           <label className="field">Salary (₹ / month) *<input type="number" min="0" step="0.01" value={f.grossSalary} onChange={set("grossSalary")} /></label>

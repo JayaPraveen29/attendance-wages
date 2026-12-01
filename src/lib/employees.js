@@ -20,6 +20,15 @@ import { db } from "../firebase";
 
 const COL = "employees";
 
+// "Casuals" is a Group of its own. A casual employee has no Unit and no Category to pick:
+// choosing the Group "Casuals" is enough (internally category is stored as "Casuals" so payroll / attendance keep working).
+export const CASUALS_GROUP = "Casuals";
+const isCasualsName = (v) => String(v || "").trim().toLowerCase() === CASUALS_GROUP.toLowerCase();
+// true for new casuals (group = Casuals) and for older records saved with category = Casuals
+export const isCasualEmp = (e) => !!e && (isCasualsName(e.group) || isCasualsName(e.category));
+// the group an employee is listed under (older casuals, whatever their old group was, now sit under Casuals)
+export const groupOf = (e) => (isCasualEmp(e) ? CASUALS_GROUP : (e?.group || ""));
+
 export const EMPTY_EMPLOYEE = {
   name: "", code: "", email: "", group: "", grossSalary: "",
   unit: "", category: "",
@@ -35,13 +44,14 @@ export const EMPTY_EMPLOYEE = {
 const s = (v) => (v == null ? "" : String(v)).trim();
 
 function clean(f) {
+  const casual = isCasualEmp(f);
   return {
     name: s(f.name),
     code: s(f.code).toUpperCase(),
     email: s(f.email).toLowerCase(),
-    group: s(f.group),
-    unit: s(f.unit),
-    category: s(f.category),
+    group: casual ? CASUALS_GROUP : s(f.group),
+    unit: casual ? "" : s(f.unit),
+    category: casual ? "Casuals" : s(f.category),
     grossSalary: Number(f.grossSalary) || 0,
     actualSalary: Number(f.actualSalary) || 0,
     statutorySalary: Number(f.statutorySalary) || 0,

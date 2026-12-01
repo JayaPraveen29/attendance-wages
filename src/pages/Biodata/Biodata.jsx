@@ -1,7 +1,7 @@
 // pages/Biodata/Biodata.jsx — Unit, Category and Group dropdowns narrow the list;
 // the Employee name dropdown picks the person and shows their details.
 import { useEffect, useMemo, useState } from "react";
-import { listenEmployees } from "../../lib/employees";
+import { listenEmployees, groupOf } from "../../lib/employees";
 import StaffFilters, { NO_FILTER, matchesFilter, noFilterChosen } from "../../components/StaffFilters";
 import "./Biodata.css";
 
@@ -101,7 +101,7 @@ export default function Biodata() {
                 <tr key={e.id} style={{ cursor: "pointer" }} title="Click to open this employee" onClick={() => setEmpId(e.id)}>
                   <td>{e.code}</td><td>{e.name}</td><td>{dash(e.gender)}</td><td>{dash(e.bloodGroup)}</td><td>{fmtDate(e.dob)}</td>
                   <td>{dash(e.phone)}</td><td>{dash(e.residencePhone)}</td><td>{dash(e.email)}</td>
-                  <td>{dash(e.group)}</td><td>{dash(e.unit)}</td><td>{dash(e.category)}</td><td>{dash(e.designation)}</td><td>{fmtDate(e.doj)}</td>
+                  <td>{dash(groupOf(e))}</td><td>{dash(e.unit)}</td><td>{dash(e.category)}</td><td>{dash(e.designation)}</td><td>{fmtDate(e.doj)}</td>
                   <td>{dash(fmtAadhar(e.aadhar))}</td><td>{dash((e.pan || "").toUpperCase())}</td><td>{dash(address(e))}</td>
                   <td>{dash(e.bankName)}</td><td>{dash(e.branchName)}</td><td>{dash(e.accountNumber)}</td><td>{dash(e.ifsc)}</td>
                 </tr>
@@ -125,7 +125,7 @@ export default function Biodata() {
 
           <Section title="Employment">
             <Item label="Employee ID" value={emp.code} />
-            <Item label="Group" value={emp.group} />
+            <Item label="Group" value={groupOf(emp)} />
             <Item label="Unit" value={emp.unit} />
             <Item label="Category" value={emp.category} />
             <Item label="Designation" value={emp.designation} />
