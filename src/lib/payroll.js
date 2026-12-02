@@ -106,7 +106,10 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
 
   // ---- Bank / Cash split ----
   const perDay = paysheetSalary / wd;                         // Paysheet salary / working days
-  const bankDays = perDay > 0 ? Math.min(Math.floor((totalEarnings / perDay) * 2 + 1e-9) / 2, wd) : 0; // down to nearest 0.5, never above the Working days box (so Salary payable never exceeds the Paysheet salary)
+  // P (bank days) can be typed over by hand in the Paysheet report (entry.bankDaysManual); empty = automatic
+  const bankDaysManual = e.bankDaysManual !== "" && e.bankDaysManual != null && Number.isFinite(Number(e.bankDaysManual)) ? Math.min(Math.max(0, Number(e.bankDaysManual)), wd) : null;
+  const bankDays = bankDaysManual !== null ? bankDaysManual
+    : perDay > 0 ? Math.min(Math.floor((totalEarnings / perDay) * 2 + 1e-9) / 2, wd) : 0; // down to nearest 0.5, never above the Working days box (so Salary payable never exceeds the Paysheet salary)
   // Salary payable can be typed over by hand (entry.salaryPayable > 0); 0 / empty = automatic
   const payableOverridden = num(e.salaryPayable) > 0;
   const bankGross = payableOverridden ? Math.round(num(e.salaryPayable))
@@ -141,7 +144,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     present: c.Present, halfDay: c["Half day"], hdLeave, leave: l, ls: lsShown, absent: c.Absent, lp,
     paidDays, earned, otHours, otAmt, hra, epf, esi, pt, ptOverridden, epfOverridden, esiOverridden, advance,
     totalEarnings, totalDeductions,
-    perDay: r2(perDay), bankDays, bankGross, payableOverridden, bank, cash,
+    perDay: r2(perDay), bankDays, bankDaysOverridden: bankDaysManual !== null, bankGross, payableOverridden, bank, cash,
     net: r2(bank + cash),                                      // total actually paid out (Bank + Cash)
   };
 }

@@ -11,6 +11,7 @@ import {
 import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/dates";
 import { exportXlsx, exportPdf } from "../../lib/exportFile";
 import { companyHeading } from "../../lib/exportFormat";
+import DaysCell from "../../components/DaysCell";
 import StaffFilters, { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
 import "./Salaries.css";
 
@@ -341,6 +342,12 @@ export default function Salaries() {
   const downloadPdf = async () => {
     const { name, opts } = exportInfo();
     try { await exportPdf(opts, `${name}-${month}.pdf`); } catch (e) { fail(e); }
+  };
+
+  // Paysheet report P (Workers): double-click to type your own days; clearing the box goes back to automatic
+  const savePaysheetP = async (id, n) => {
+    if (n !== "" && n > workingDays) return setNotice({ type: "error", text: `P cannot be more than the working days (${workingDays}).` });
+    try { await saveEntry(month, id, { bankDaysManual: n }); setNotice({ type: "", text: "" }); } catch (e) { fail(e); }
   };
 
   // Casuals OT cell: double-click to edit
@@ -694,7 +701,7 @@ export default function Salaries() {
             {rows.map((r) => (
               <tr key={r.employeeId}>
                 <td>{r.code}</td><td>{r.name}</td>
-                <td className="num">{isStaffReport ? presentDays(r) : paysheetP(r)}</td>
+                <td className="num">{isStaffReport ? presentDays(r) : <DaysCell value={paysheetP(r)} manual={r.bankDaysOverridden} onSave={(n) => savePaysheetP(r.employeeId, n)} />}</td>
                 <td className="num">{isStaffReport ? (r.ls ?? r.leave) : 0}</td>
                 <td className="num">{isStaffReport ? staffLp(r, workingDays) : paysheetLp(r, workingDays)}</td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
