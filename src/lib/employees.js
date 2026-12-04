@@ -27,6 +27,9 @@ const isCasualsName = (v) => String(v || "").trim().toLowerCase() === CASUALS_GR
 // true for new casuals (group = Casuals) and for older records saved with category = Casuals
 export const isCasualEmp = (e) => !!e && (isCasualsName(e.group) || isCasualsName(e.category));
 // the group an employee is listed under (older casuals, whatever their old group was, now sit under Casuals)
+// Giri and Bihar are reported only in the Salaries page (Report: "Giri paysheet" / "Bihar paysheet") and are left out of every other report.
+export const SEPARATE_GROUPS = ["Giri", "Bihar"];
+export const isSeparateEmp = (e) => !!e && SEPARATE_GROUPS.some((g) => g.toLowerCase() === String(e.group || "").trim().toLowerCase());
 export const groupOf = (e) => (isCasualEmp(e) ? CASUALS_GROUP : (e?.group || ""));
 
 export const EMPTY_EMPLOYEE = {

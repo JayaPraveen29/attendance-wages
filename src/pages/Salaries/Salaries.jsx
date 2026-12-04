@@ -2,7 +2,7 @@
 // Monthly payroll sheet. Attendance (from the Attendance page) drives paid days;
 // Advance, EPF and ESI are editable per row. The days box has a Save button; the figures always follow live data.
 import { useEffect, useMemo, useState } from "react";
-import { listenEmployees } from "../../lib/employees";
+import { listenEmployees, isSeparateEmp, SEPARATE_GROUPS } from "../../lib/employees";
 import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
 import {
   DEFAULT_WORKING_DAYS, PAY_DIVISOR, OT_HOURS_PER_DAY, computeRow, sumRows,
@@ -99,6 +99,9 @@ const STAFF_REPORTS = {
   fieldPaysheet: { category: "Field Staff", title: "Field salary paysheet", file: "field-paysheet" },
 };
 
+// Report dropdown values for the Giri / Bihar paysheets (same table as Casuals)
+const SEPARATE_REPORTS = Object.fromEntries(SEPARATE_GROUPS.map((g) => [`sep:${g}`, g]));
+
 // Casuals paysheet: S.No, Name, Rate, Days, OT, D.Amt, OT Amt, Total
 const CASUAL_CSV_COLUMNS = [
   { header: "S.No", value: (r) => r.sno },
@@ -163,7 +166,16 @@ export default function Salaries() {
   const fail = (e) => setNotice({ type: "error", text: e.message });
 
   useEffect(() => listenEmployees(setAllEmployees, fail), []);
-  const employees = useMemo(() => allEmployees.filter((e) => matchesFilter(e, filters)), [allEmployees, filters]);
+  // Giri / Bihar are listed only in their own paysheet (Report dropdown); every other report leaves them out.
+  // Their paysheets ignore the Group / Unit / Category dropdowns.
+  const separateGroup = SEPARATE_REPORTS[report] || "";
+  const regularEmployees = useMemo(() => allEmployees.filter((e) => !isSeparateEmp(e)), [allEmployees]);
+  const employees = useMemo(
+    () => (separateGroup
+      ? allEmployees.filter((e) => String(e.group || "").trim().toLowerCase() === separateGroup.toLowerCase())
+      : regularEmployees.filter((e) => matchesFilter(e, filters))),
+    [allEmployees, regularEmployees, filters, separateGroup],
+  );
   useEffect(() => {
     if (!month) return undefined;
     setDrafts({}); setWdDraft(null); setAdDraft(null);
@@ -183,7 +195,7 @@ export default function Salaries() {
   const actualDays = payroll?.actualDays ?? monthDays;
   const isActual = report === "actual";
   const isAbs = report === "abs"; // WAGES-ABS: both day boxes (Days in month + Working days)
-  const isCasuals = report === "casuals";
+  const isCasuals = report === "casuals" || !!separateGroup; // Giri / Bihar paysheets use exactly the Casuals table
   const isDirectors = report === "directors";
   const isStaffReport = !!STAFF_REPORTS[report]; // Admin / Field paysheet
   const separate = isCasuals || isDirectors; // these two reports have their own tables, no days box
@@ -242,13 +254,13 @@ export default function Salaries() {
   //            (day rate = Rate, or Rate / 30 when the Rate is a monthly salary)
   const casualRows = useMemo(() => (
     employees
-      .filter((e) => e.category === "Casuals" && (e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean))))
+      .filter((e) => (separateGroup || e.category === "Casuals") && (e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean))))
       .sort(byCode)
       .map((e, i) => {
         const c = counts[e.id] || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };
         const m = { ...(entries[e.id] || {}), ...(drafts[e.id] || {}) };
         const isDaily = Number(e.daySalary) > 0;
-        const rate = isDaily ? Number(e.daySalary) : (Number(e.monthlySalary) > 0 ? Number(e.monthlySalary) : Number(e.grossSalary) || 0);
+        const rate = isDaily ? Number(e.daySalary) : (Number(e.monthlySalary) > 0 ? Number(e.monthlySalary) : Number(e.actualSalary) > 0 ? Number(e.actualSalary) : Number(e.grossSalary) || 0);
         // amounts are worked out per day: a monthly rate is divided by 30
         const dayRate = isDaily ? rate : rate / PAY_DIVISOR;
         const days = c.Present + 0.5 * c["Half day"];
@@ -259,7 +271,7 @@ export default function Salaries() {
       })
       .filter((r) => r.total !== 0)                               // nothing earned -> not listed
       .map((r, i) => ({ ...r, sno: i + 1 }))
-  ), [employees, counts, otByEmp, entries, drafts]);
+  ), [employees, separateGroup, counts, otByEmp, entries, drafts]);
   const casualTotal = (k) => sumRows(casualRows, k);
 
   // ---- Directors paysheet ---- (no attendance, no OT)
@@ -316,8 +328,8 @@ export default function Salaries() {
 
   // What the Excel / PDF exports contain for the selected report
   const exportInfo = () => {
-    const name = isAbs ? "wages-abs" : isDirectors ? "directors-paysheet" : isCasuals ? "casuals-paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].file : report === "actual" ? "salaries" : "paysheet";
-    const title = isAbs ? "WAGES-ABS" : isDirectors ? "Directors paysheet" : isCasuals ? "Casuals paysheet" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : report === "actual" ? "Actual salary report" : "Paysheet salary report";
+    const name = isAbs ? "wages-abs" : isDirectors ? "directors-paysheet" : isCasuals ? (separateGroup ? `${separateGroup.toLowerCase()}-paysheet` : "casuals-paysheet") : STAFF_REPORTS[report] ? STAFF_REPORTS[report].file : report === "actual" ? "salaries" : "paysheet";
+    const title = isAbs ? "WAGES-ABS" : isDirectors ? "Directors paysheet" : isCasuals ? (separateGroup ? `${separateGroup} paysheet` : "Casuals paysheet") : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : report === "actual" ? "Actual salary report" : "Paysheet salary report";
     // Heading lines in the PDF / Excel:
     //   Actual / Paysheet salary report -> one line: "Actual Wages for the month of November 2026" / "Paysheet Wages for ..."
     //   other reports -> the report title, then "Wages for the month of ..." (Admin, Field, Directors: "Salaries for the month of ...")
@@ -333,7 +345,7 @@ export default function Salaries() {
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
     // every report carries an S.No (Casuals / Directors already number their own rows)
     const data = isDirectors ? directorRows : isCasuals ? casualRows : rows.map((r, i) => ({ ...r, sno: i + 1 }));
-    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, monthText, group: filters.group || "All", unit: filters.unit || "All", columns, rows: data } };
+    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, monthText, group: separateGroup || filters.group || "All", unit: separateGroup ? "All" : filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
     const { name, opts } = exportInfo();
@@ -441,10 +453,11 @@ export default function Salaries() {
             <option value="adminPaysheet">Admin salary paysheet</option>
             <option value="fieldPaysheet">Field salary paysheet</option>
             <option value="casuals">Casuals paysheet</option>
+            {SEPARATE_GROUPS.map((g) => <option key={g} value={`sep:${g}`}>{g} paysheet</option>)}
             <option value="directors">Directors paysheet</option>
           </select>
         </label>
-        <StaffFilters employees={allEmployees} value={filters} onChange={setFilters} />
+        {!separateGroup && <StaffFilters employees={regularEmployees} value={filters} onChange={setFilters} />}
         {isAbs && (
           <label className="field">Days in month
             <input type="number" min="1" max="31" style={{ width: 100 }}
@@ -476,14 +489,14 @@ export default function Salaries() {
       )}
 
       {/* company heading (SIEC / ST) when that Group is chosen; also prints above the report */}
-      {companyHeading(filters.group, filters.unit) && (
+      {!separateGroup && companyHeading(filters.group, filters.unit) && (
         <div className="company-head">
           <div className="company-name">{companyHeading(filters.group, filters.unit).name}</div>
           {companyHeading(filters.group, filters.unit).address.map((line) => <div key={line}>{line}</div>)}
         </div>
       )}
 
-      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `Casuals paysheet — ${monthLabel(month)}` : isAbs ? `Workers wages for the month of ${monthLabel(month)} (days in month: ${actualDays}, working days: ${workingDays})` : `${report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isActual ? "days" : "working days"}: ${shownDays})`}</h2>
+      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `${separateGroup ? `${separateGroup} paysheet` : "Casuals paysheet"} — ${monthLabel(month)}` : isAbs ? `Workers wages for the month of ${monthLabel(month)} (days in month: ${actualDays}, working days: ${workingDays})` : `${report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isActual ? "days" : "working days"}: ${shownDays})`}</h2>
 
       {isDirectors ? (
       <div className="table-wrap">
@@ -539,7 +552,7 @@ export default function Salaries() {
                 <td className="num"><strong>{inr(r.total)}</strong></td>
               </tr>
             ))}
-            {casualRows.length === 0 && <tr><td colSpan={8} className="empty">No casual employees to show for this month yet.</td></tr>}
+            {casualRows.length === 0 && <tr><td colSpan={8} className="empty">No {separateGroup || "casual"} employees to show for this month yet.</td></tr>}
           </tbody>
           {casualRows.length > 0 && (
             <tfoot>

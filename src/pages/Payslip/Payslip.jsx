@@ -1,7 +1,7 @@
 // pages/Payslip/Payslip.jsx — pick a month and an employee name, get that month's payslip
 // in the company payslip form (letterhead by Group: SIEC / ST).
 import { useEffect, useMemo, useState } from "react";
-import { listenEmployees, isCasualEmp } from "../../lib/employees";
+import { listenEmployees, isCasualEmp, isSeparateEmp } from "../../lib/employees";
 import StaffFilters, { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
 import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
 import { listenEntries, listenPayrollMonth, DEFAULT_WORKING_DAYS } from "../../lib/payroll";
@@ -58,7 +58,7 @@ export default function Payslip() {
 
   // Casuals get no payslip: they are left out of the lists, so a person who is listed both as a regular employee and as a casual
   // appears here once (as the regular employee). The Group / Unit / Category dropdowns narrow the Employee name list.
-  const staff = useMemo(() => employees.filter((e) => !isCasualEmp(e)), [employees]);
+  const staff = useMemo(() => employees.filter((e) => !isCasualEmp(e) && !isSeparateEmp(e)), [employees]); // Giri / Bihar get no payslip
   const shown = useMemo(
     () => staff.filter((e) => matchesFilter(e, filters)).sort((a, b) =>
       String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) || String(a.name ?? "").localeCompare(String(b.name ?? ""))),

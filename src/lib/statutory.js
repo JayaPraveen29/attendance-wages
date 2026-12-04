@@ -16,7 +16,7 @@
 //   Salary = Salary payable      ESI @ 0.75% = rounded UP to the next rupee      Days = paid days
 //   Company contribution @ 3.25% of the total Salary       Total = ESI total + Company contribution
 import { useEffect, useMemo, useState } from "react";
-import { listenEmployees } from "./employees";
+import { listenEmployees, isSeparateEmp } from "./employees";
 import { listenAttendanceDetails, countsByEmployee, usesLeaveSanctioned } from "./attendance";
 import {
   DEFAULT_WORKING_DAYS, computeRow, listenPayrollMonth, listenEntries,
@@ -53,7 +53,7 @@ export function useStatutoryData(month) {
   const [payroll, setPayroll] = useState(null);
   const [error, setError] = useState("");
 
-  useEffect(() => listenEmployees(setEmployees, (e) => setError(e.message)), []);
+  useEffect(() => listenEmployees((list) => setEmployees(list.filter((e) => !isSeparateEmp(e))), (e) => setError(e.message)), []); // Giri / Bihar are not in EPF / ESI / PT
   useEffect(() => {
     if (!month) return undefined;
     const days = datesOfMonth(month);
