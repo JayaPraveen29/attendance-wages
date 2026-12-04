@@ -28,7 +28,15 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [mode, setMode] = useState("signin"); // "signin" | "signup"
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "", role: "Employee" });
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => {
+    // a sign-up that failed after the login was created: show why
+    try {
+      const saved = sessionStorage.getItem("signupError");
+      if (!saved) return "";
+      sessionStorage.removeItem("signupError");
+      return `Sign-up could not be completed. ${friendly(JSON.parse(saved))}`;
+    } catch { return ""; }
+  });
   const [busy, setBusy] = useState(false);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -92,7 +100,7 @@ export default function LoginPage() {
               </label>
               <label className="field">Role you are requesting
                 <select value={form.role} onChange={set("role")}>
-                  {ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
+                  {ROLES.filter((r) => r !== "Admin").map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
                 </select>
               </label>
             </>

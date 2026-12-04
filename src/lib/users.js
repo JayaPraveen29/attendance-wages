@@ -16,7 +16,7 @@ import {
   deleteUser,
 } from "firebase/auth";
 import {
-  collection, doc, deleteDoc, updateDoc, onSnapshot,
+  collection, doc, deleteDoc, updateDoc, setDoc, onSnapshot,
   runTransaction, serverTimestamp,
 } from "firebase/firestore";
 import { auth, db } from "../firebase";
@@ -38,13 +38,8 @@ export async function requestAccess({ name, email, password, role }) {
           requestedRole: role, role: "Admin", status: "approved",
           createdAt: serverTimestamp(), approvedAt: serverTimestamp(), approvedBy: "system (first account)",
         });
-      } else if (role === "Admin") {
-      tx.set(userRef, {
-        name: name.trim(), email: cleanEmail,
-        requestedRole: role, role: "Admin", status: "approved",
-        createdAt: serverTimestamp(), approvedAt: serverTimestamp(), approvedBy: "auto (admin sign-up)",
-      });
       } else {
+        // every account after the first one waits in Pending until a Director / Admin approves it (nobody can self-approve as Admin)
         tx.set(userRef, {
           name: name.trim(), email: cleanEmail,
           requestedRole: role, role: null, status: "pending",
@@ -53,10 +48,22 @@ export async function requestAccess({ name, email, password, role }) {
       }
     });
   } catch (err) {
+    console.error("Sign-up failed while saving the access record:", err);
+    // Keep the reason FIRST: deleting the login switches the screen back to Sign in at once, and that screen shows this reason
+    try { sessionStorage.setItem("signupError", JSON.stringify({ code: err?.code || "", message: err?.message || "" })); } catch { /* ignore */ }
     // Don't leave a half-created account behind.
     try { await deleteUser(cred.user); } catch { /* ignore */ }
     throw err;
   }
+}
+
+// For a login that exists but has no access record (an earlier sign-up that failed half way): puts it in Pending.
+// Allowed by the rules only as pending with no role, for your own uid.
+export function requestAccessAgain({ uid, email, name }) {
+  return setDoc(doc(db, "users", uid), {
+    name: (name || String(email || "").split("@")[0] || "New user").trim(), email: String(email || "").toLowerCase(),
+    requestedRole: "Employee", role: null, status: "pending", createdAt: serverTimestamp(),
+  });
 }
 
 // Reads every user and sorts them here (oldest first). The list is NOT sorted by the database (orderBy "createdAt"),
