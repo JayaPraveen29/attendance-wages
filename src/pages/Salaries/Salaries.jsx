@@ -104,7 +104,7 @@ const SEPARATE_REPORTS = Object.fromEntries(SEPARATE_GROUPS.map((g) => [`sep:${g
 
 // "Category" dropdown (this is the old Report dropdown). All options are kept in alphabetical order.
 const CATEGORY_OPTIONS = [
-  { value: "abs", label: "Wages-Combined" },
+  { value: "abs", label: "Wages - Combined" },
   { value: "actual", label: "Wages - Actual" },
   { value: "paysheet", label: "Wages - Paysheet" },
   { value: "adminPaysheet", label: "Admin Staff - Paysheet" },
