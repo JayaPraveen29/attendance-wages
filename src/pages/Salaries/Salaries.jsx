@@ -622,7 +622,7 @@ export default function Salaries() {
                 <td className="num">{inr(r.bankDays ?? 0)}</td>
                 <td className="num">{inr(r.bankGross ?? 0)}</td>
                 <td className="num">{dblCell(r, "advance")}</td>
-                <td className="num">{dblCell(r, "epf")}</td>
+                <td className="num">{inr(r.epf)}</td>
                 <td className="num">{dblCell(r, "esi")}</td>
                 <td className="num">{inr(r.pt)}</td>
                 <td className="num">{inr(paysheetDeductions(r))}</td>
@@ -685,7 +685,7 @@ export default function Salaries() {
                 <td className="num">{inr(r.otAmt)}</td>
                 <td className="num"><strong>{inr(r.totalEarnings)}</strong></td>
                 <td className="num">{dblCell(r, "advance")}</td>
-                <td className="num">{dblCell(r, "epf")}</td>
+                <td className="num">{inr(r.epf)}</td>
                 <td className="num">{dblCell(r, "esi")}</td>
                 <td className="num">{inr(r.pt)}</td>
                 <td className="num"><strong>{inr(r.bank ?? r.net)}</strong></td>
@@ -737,7 +737,7 @@ export default function Salaries() {
                 <td className="num">{isStaffReport ? staffLp(r, workingDays) : paysheetLp(r, workingDays)}</td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
                 <td className="num">{inr(r.bankGross)}</td>
-                <td className="num">{dblCell(r, "epf")}</td>
+                <td className="num">{inr(r.epf)}</td>
                 <td className="num">{dblCell(r, "esi")}</td>
                 <td className="num">{inr(r.pt)}</td>
                 <td className="num">{inr(paysheetDeductions(r))}</td>

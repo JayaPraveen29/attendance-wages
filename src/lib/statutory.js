@@ -143,7 +143,7 @@ export function buildPt(calcs) {
   const rows = calcs
     .map(({ calc, employee: e, paidDays }) => {
       const salary = calc.paysheetSalary || 0;
-      return { id: e.id, code: e.code, name: e.name, salary, pt: e.ptApplicable === true && paidDays > 0 ? ptForSalary(salary) : 0 };
+      return { id: e.id, code: e.code, name: e.name, salary, pt: e.ptApplicable === true && (calc.bankGross || 0) > 0 ? ptForSalary(salary) : 0 };
     })
     .filter((r) => r.pt > 0)
     .sort(byCode)

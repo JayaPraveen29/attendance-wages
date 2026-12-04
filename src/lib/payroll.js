@@ -99,7 +99,6 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
 
   const ptOverridden = e.pt !== "" && e.pt != null;
   // PT is calculated only when "PT applicable" is ticked on the employee (a hand-typed PT still wins)
-  const pt = ptOverridden ? r2(num(e.pt)) : employee.ptApplicable === true && paidDays > 0 ? ptForSalary(paysheetSalary) : 0;
   const advance = r2(num(e.advance));
 
   const totalEarnings = roundTo10(earned + otAmt);           // Total (Salary payable + OT, nearest 10)
@@ -119,6 +118,8 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
   const bankGross = payableOverridden ? Math.round(num(e.salaryPayable))
     : isStaff ? earned                                        // Admin / Field staff: no bank-days rounding
     : Math.round(perDay * bankDays);
+  // PT: only when PT applicable is ticked AND there is a Salary payable (Amount) above 0; a hand-typed PT still wins
+  const pt = ptOverridden ? r2(num(e.pt)) : employee.ptApplicable === true && bankGross > 0 ? ptForSalary(paysheetSalary) : 0;
   // ESI is worked out on Salary payable (= Bank gross); EPF on the Paysheet salary (capped at 25,000)
   // EPF only when "EPF applicable" is ticked on the employee; the salary limit alone no longer switches it on
   const epfApplies = employee.epf === true;
