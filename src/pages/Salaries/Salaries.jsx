@@ -102,19 +102,17 @@ const STAFF_REPORTS = {
 // Report dropdown values for the Giri / Bihar paysheets (same table as Casuals)
 const SEPARATE_REPORTS = Object.fromEntries(SEPARATE_GROUPS.map((g) => [`sep:${g}`, g]));
 
-// "Category" dropdown (this is the old Report dropdown). Fixed order first, then the rest in alphabetical order.
+// "Category" dropdown (this is the old Report dropdown). All options are kept in alphabetical order.
 const CATEGORY_OPTIONS = [
-  { value: "abs", label: "Wages - Combined" },
+  { value: "abs", label: "Wages-Combined" },
   { value: "actual", label: "Wages - Actual" },
-  { value: "paysheet", label: "Workers - Paysheet" },
+  { value: "paysheet", label: "Wages - Paysheet" },
   { value: "adminPaysheet", label: "Admin Staff - Paysheet" },
   { value: "fieldPaysheet", label: "Field Staff - Paysheet" },
   { value: "directors", label: "Directors - Paysheet" },
-  ...[
-    { value: "casuals", label: "Casuals - Paysheet" },
-    ...SEPARATE_GROUPS.map((g) => ({ value: `sep:${g}`, label: `${g} - Paysheet` })),
-  ].sort((a, b) => a.label.localeCompare(b.label)),
-];
+  { value: "casuals", label: "Casuals - Paysheet" },
+  ...SEPARATE_GROUPS.map((g) => ({ value: `sep:${g}`, label: `${g} - Paysheet` })),
+].sort((a, b) => a.label.localeCompare(b.label));
 
 // Group and Unit dropdowns (the Category dropdown has been removed from this page)
 const uniqSorted = (list) => [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b));
