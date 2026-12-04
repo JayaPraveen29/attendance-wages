@@ -67,7 +67,7 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
   const isCasual = f.group === CASUALS_GROUP;                // Group "Casuals": no Unit / Category to choose
   const needsSalaryType = !isCasual && SALARY_TYPE_CATEGORIES.includes(f.category);
   const isWorker = !isCasual && f.category === "Workers";
-  const pt = needsSalaryType ? professionalTax(f.statutorySalary) : 0;
+  const pt = needsSalaryType && f.ptApplicable ? professionalTax(f.statutorySalary) : 0;
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
@@ -112,7 +112,7 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
         actualSalary: Number(data.actualSalary),
         statutorySalary: Number(data.statutorySalary),
         grossSalary: Number(data.actualSalary), // keeps existing payroll screens working
-        professionalTax: professionalTax(data.statutorySalary),
+        professionalTax: data.ptApplicable ? professionalTax(data.statutorySalary) : 0,
       };
     } else if (data.category === "Casuals") {
       const monthly = Number(data.monthlySalary) || 0;
@@ -317,6 +317,7 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
       <div className="form-checks">
         <label><input type="checkbox" checked={f.epf} onChange={set("epf")} /> EPF applicable</label>
         <label><input type="checkbox" checked={f.esi} onChange={set("esi")} /> ESI applicable</label>
+        <label><input type="checkbox" checked={!!f.ptApplicable} onChange={set("ptApplicable")} /> PT applicable</label>
         {isWorker && (
           <label><input type="checkbox" checked={f.otApplicable !== false} onChange={set("otApplicable")} /> OT applicable</label>
         )}

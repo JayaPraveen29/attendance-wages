@@ -13,12 +13,11 @@ import { usesLeaveSanctioned } from "./attendance";
 //                            (Admin / Field staff: ROUND(Paysheet salary / working days * paid days, 0), they have no Actual salary)
 //   OT amount              = ROUND(Actual salary / 30 / 8 * OT hours, 0)
 //   Total                  = Salary payable + OT, rounded to nearest 10
-//   PT                     = by Paysheet salary slab (editable per row)
+//   PT                     = by Paysheet salary slab (editable per row), ONLY if "PT applicable" is ticked on the employee
 //   EPF / ESI / PT can also be typed over by hand (double-click the cell; clear it to go back to automatic)
-//   EPF                    = 12% of Paysheet salary, capped at the 25,000 wage ceiling (max 3,000), if Paysheet salary is 25,000 or less,
-//                            or if "EPF applicable" is ticked on the employee (even above 25,000)
+//   EPF                    = 12% of Paysheet salary, capped at the 25,000 wage ceiling (max 3,000), ONLY if "EPF applicable" is ticked on the employee
 //                            Admin Staff: the 12% is taken on Salary payable (capped at 25,000) instead of Paysheet salary
-//   ESI                    = 0.75% of Salary payable (Bank gross), rounded UP to the next rupee (74.1 -> 75), only if Paysheet salary is 21,000 or less
+//   ESI                    = 0.75% of Salary payable (Bank gross), rounded UP to the next rupee (74.1 -> 75), only if "ESI applicable" is ticked on the employee AND Paysheet salary is 21,000 or less
 //
 //   Bank / Cash split:
 //     Paysheet per day     = Paysheet salary / working days
@@ -99,7 +98,8 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
   const hra = 0; // HRA column removed from the sheet
 
   const ptOverridden = e.pt !== "" && e.pt != null;
-  const pt = ptOverridden ? r2(num(e.pt)) : paidDays > 0 ? ptForSalary(paysheetSalary) : 0;
+  // PT is calculated only when "PT applicable" is ticked on the employee (a hand-typed PT still wins)
+  const pt = ptOverridden ? r2(num(e.pt)) : employee.ptApplicable === true && paidDays > 0 ? ptForSalary(paysheetSalary) : 0;
   const advance = r2(num(e.advance));
 
   const totalEarnings = roundTo10(earned + otAmt);           // Total (Salary payable + OT, nearest 10)
@@ -116,7 +116,8 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     : isStaff ? earned                                        // Admin / Field staff: no bank-days rounding
     : Math.round(perDay * bankDays);
   // ESI is worked out on Salary payable (= Bank gross); EPF on the Paysheet salary (capped at 25,000)
-  const epfApplies = paysheetSalary <= EPF_PAYSHEET_LIMIT || employee.epf === true;
+  // EPF only when "EPF applicable" is ticked on the employee; the salary limit alone no longer switches it on
+  const epfApplies = employee.epf === true;
   // EPF base: Admin Staff -> Salary payable (Bank gross); everyone else -> Paysheet salary. Capped at the wage ceiling (25,000 from Sep 2026).
   const epfBase = employee.category === "Admin Staff" ? bankGross
     : epfOn === "total" ? totalEarnings
@@ -126,7 +127,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
   const epfOverridden = e.epf !== "" && e.epf != null;
   const esiOverridden = e.esi !== "" && e.esi != null;
   const epf = epfOverridden ? r2(num(e.epf)) : epfApplies ? Math.round(Math.min(epfBase, epfCapFor(month)) * EPF_RATE) : 0;
-  const esi = esiOverridden ? r2(num(e.esi)) : paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.ceil(r2(bankGross * ESI_RATE)) : 0; // any fraction rounds UP (74.1 -> 75); r2 first so 75.00000000000001 does not become 76
+  const esi = esiOverridden ? r2(num(e.esi)) : employee.esi === true && paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.ceil(r2(bankGross * ESI_RATE)) : 0; // any fraction rounds UP (74.1 -> 75); r2 first so 75.00000000000001 does not become 76
   const bank = r2(bankGross - pt - epf - esi);                // Bank = Bank gross - PT - EPF - ESI
   const cash = roundTo10(totalEarnings - bankGross - advance); // Cash = Total - Bank gross - Adv, nearest 10 (EPF / ESI already come off the bank amount)
 

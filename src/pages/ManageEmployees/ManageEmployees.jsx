@@ -241,6 +241,7 @@ export default function ManageEmployees() {
               )}
               <Detail label="EPF applicable" value={viewed.epf ? "Yes" : "No"} />
               <Detail label="ESI applicable" value={viewed.esi ? "Yes" : "No"} />
+              <Detail label="PT applicable" value={viewed.ptApplicable ? "Yes" : "No"} />
             </Section>
 
             <Section title="Identity">

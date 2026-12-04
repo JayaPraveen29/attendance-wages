@@ -20,7 +20,7 @@ import { listenEmployees } from "./employees";
 import { listenAttendanceDetails, countsByEmployee, usesLeaveSanctioned } from "./attendance";
 import {
   DEFAULT_WORKING_DAYS, computeRow, listenPayrollMonth, listenEntries,
-  epfCapFor, EPF_PAYSHEET_LIMIT, ESI_PAYSHEET_LIMIT, ptForSalary,
+  epfCapFor, ESI_PAYSHEET_LIMIT, ptForSalary,
 } from "./payroll";
 import { datesOfMonth, daysInMonth } from "./dates";
 
@@ -98,7 +98,7 @@ const manualDays = (entry, key) => (entry && entry[key] !== undefined && entry[k
 export function buildEpf(calcs, month, entries = {}) {
   const cap = epfCapFor(month);
   const rows = calcs
-    .filter(({ calc, employee: e }) => calc.paysheetSalary <= EPF_PAYSHEET_LIMIT || e.epf === true)
+    .filter(({ employee: e }) => e.epf === true)
     .map(({ calc, employee: e, lpDays, paidDays }) => {
       const salary = paidDays > 0 ? calc.paysheetSalary || 0 : 0;
       const epfSalary = Math.min(salary, cap);
@@ -122,7 +122,7 @@ export function buildEpf(calcs, month, entries = {}) {
 // ---- ESI ----
 export function buildEsi(calcs, entries = {}) {
   const rows = calcs
-    .filter(({ calc }) => calc.paysheetSalary <= ESI_PAYSHEET_LIMIT)
+    .filter(({ calc, employee: e }) => e.esi === true && calc.paysheetSalary <= ESI_PAYSHEET_LIMIT)
     .map(({ calc, employee: e, paidDays }) => {
       const typed = manualDays(entries[e.id], "esiDays");
       return { id: e.id, code: e.code, name: e.name, esiNo: e.esiNo || "", salary: calc.bankGross || 0, esi: calc.esi || 0, days: typed ?? paidDays, daysManual: typed !== null };
@@ -143,7 +143,7 @@ export function buildPt(calcs) {
   const rows = calcs
     .map(({ calc, employee: e, paidDays }) => {
       const salary = calc.paysheetSalary || 0;
-      return { id: e.id, code: e.code, name: e.name, salary, pt: paidDays > 0 ? ptForSalary(salary) : 0 };
+      return { id: e.id, code: e.code, name: e.name, salary, pt: e.ptApplicable === true && paidDays > 0 ? ptForSalary(salary) : 0 };
     })
     .filter((r) => r.pt > 0)
     .sort(byCode)

@@ -38,7 +38,7 @@ export const EMPTY_EMPLOYEE = {
   aadhar: "", pan: "",
   address: "", co: "", houseNo: "", village: "", postOffice: "", policeStation: "", mandal: "", district: "", state: "", pincode: "",
   uan: "", esiNo: "", fpfExempt: false, // UAN (EPF report), ESI number (ESI report), pension 8.33% not applicable
-  epf: false, esi: false, // EPF applicable is ticked by hand (it forces EPF even above the 25,000 paysheet limit)
+  epf: false, esi: false, ptApplicable: false, // EPF / ESI / PT applicable: ticked by hand; nothing is calculated for them unless ticked
   bankName: "", branchName: "", accountNumber: "", ifsc: "", phone: "", residencePhone: "",
 };
 
@@ -82,6 +82,7 @@ function clean(f) {
     fpfExempt: !!f.fpfExempt,
     epf: !!f.epf,
     esi: !!f.esi,
+    ptApplicable: !!f.ptApplicable,
     bankName: s(f.bankName),
     branchName: s(f.branchName),
     accountNumber: s(f.accountNumber),
