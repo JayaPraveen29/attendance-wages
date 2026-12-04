@@ -2,7 +2,7 @@
 // Monthly payroll sheet. Attendance (from the Attendance page) drives paid days;
 // Advance, EPF and ESI are editable per row. The days box has a Save button; the figures always follow live data.
 import { useEffect, useMemo, useState } from "react";
-import { listenEmployees, isSeparateEmp, SEPARATE_GROUPS } from "../../lib/employees";
+import { listenEmployees, isSeparateEmp, SEPARATE_GROUPS, CASUALS_GROUP, groupOf, isCasualEmp } from "../../lib/employees";
 import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
 import {
   DEFAULT_WORKING_DAYS, PAY_DIVISOR, OT_HOURS_PER_DAY, computeRow, sumRows,
@@ -12,7 +12,7 @@ import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/date
 import { exportXlsx, exportPdf } from "../../lib/exportFile";
 import { companyHeading } from "../../lib/exportFormat";
 import DaysCell from "../../components/DaysCell";
-import StaffFilters, { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
+import { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
 import "./Salaries.css";
 
 // cells that can be typed over by hand; empty = automatic
@@ -102,6 +102,23 @@ const STAFF_REPORTS = {
 // Report dropdown values for the Giri / Bihar paysheets (same table as Casuals)
 const SEPARATE_REPORTS = Object.fromEntries(SEPARATE_GROUPS.map((g) => [`sep:${g}`, g]));
 
+// "Category" dropdown (this is the old Report dropdown). Fixed order first, then the rest in alphabetical order.
+const CATEGORY_OPTIONS = [
+  { value: "abs", label: "Wages - Combined" },
+  { value: "actual", label: "Wages - Actual" },
+  { value: "paysheet", label: "Workers - Paysheet" },
+  { value: "adminPaysheet", label: "Admin Staff - Paysheet" },
+  { value: "fieldPaysheet", label: "Field Staff - Paysheet" },
+  { value: "directors", label: "Directors - Paysheet" },
+  ...[
+    { value: "casuals", label: "Casuals - Paysheet" },
+    ...SEPARATE_GROUPS.map((g) => ({ value: `sep:${g}`, label: `${g} - Paysheet` })),
+  ].sort((a, b) => a.label.localeCompare(b.label)),
+];
+
+// Group and Unit dropdowns (the Category dropdown has been removed from this page)
+const uniqSorted = (list) => [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
 // Casuals paysheet: S.No, Name, Rate, Days, OT, D.Amt, OT Amt, Total
 const CASUAL_CSV_COLUMNS = [
   { header: "S.No", value: (r) => r.sno },
@@ -153,7 +170,7 @@ export default function Salaries() {
   const [month, setMonth] = useState(thisMonth());
   const [report, setReport] = useState("abs"); // opens on WAGES-ABS. "abs" | "actual" | "paysheet" | "adminPaysheet" | "fieldPaysheet" | "casuals" | "directors"
   const [allEmployees, setAllEmployees] = useState([]);
-  const [filters, setFilters] = useState(NO_FILTER); // Group / Unit / Category
+  const [filters, setFilters] = useState(NO_FILTER); // Group / Unit (category is always "" = the Category dropdown picks the report)
   const [attMap, setAttMap] = useState({});
   const [entries, setEntries] = useState({});
   const [payroll, setPayroll] = useState(null);
@@ -462,19 +479,33 @@ export default function Salaries() {
         <label className="field">Month
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </label>
-        <label className="field">Report
+        <label className="field">Category
           <select value={report} onChange={(e) => { setReport(e.target.value); setWdDraft(null); setAdDraft(null); }}>
-            <option value="abs">WAGES-ABS</option>
-            <option value="actual">Actual salary report</option>
-            <option value="paysheet">Paysheet salary report</option>
-            <option value="adminPaysheet">Admin salary paysheet</option>
-            <option value="fieldPaysheet">Field salary paysheet</option>
-            <option value="casuals">Casuals paysheet</option>
-            {SEPARATE_GROUPS.map((g) => <option key={g} value={`sep:${g}`}>{g} paysheet</option>)}
-            <option value="directors">Directors paysheet</option>
+            {CATEGORY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
-        {!separateGroup && <StaffFilters employees={regularEmployees} value={filters} onChange={setFilters} />}
+        {!separateGroup && (
+          <>
+            <label className="field">Group
+              <select className="staff-filter" value={filters.group}
+                onChange={(e) => {
+                  const group = e.target.value;
+                  setFilters(group === CASUALS_GROUP ? { group, unit: "", category: "" } : { ...filters, group });
+                }}>
+                <option value="">All groups</option>
+                {uniqSorted([CASUALS_GROUP, ...regularEmployees.map(groupOf)]).map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </label>
+            {filters.group !== CASUALS_GROUP && (
+              <label className="field">Unit
+                <select className="staff-filter" value={filters.unit} onChange={(e) => setFilters({ ...filters, unit: e.target.value })}>
+                  <option value="">All units</option>
+                  {uniqSorted(regularEmployees.filter((e) => !isCasualEmp(e)).map((e) => e.unit)).map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </label>
+            )}
+          </>
+        )}
         {isAbs && (
           <label className="field">Days in month
             <input type="number" min="1" max="31" style={{ width: 100 }}
