@@ -79,6 +79,7 @@ const ABS_CSV_COLUMNS = (days, wd) => [
   { header: "OT AMT", value: (r) => r.otAmt },
   { header: "Total", value: (r) => r.totalEarnings },
   { header: "Paysheet salary", value: (r) => r.paysheetSalary },
+  { header: "Days (exact)", value: (r) => r.exactDays ?? 0 },
   { header: "Days", value: (r) => r.bankDays ?? 0 },
   { header: "Amount", value: (r) => r.bankGross ?? 0 },
   { header: "ADV", value: (r) => r.advance },
@@ -371,6 +372,12 @@ export default function Salaries() {
     try { await exportPdf(opts, `${name}-${month}.pdf`); } catch (e) { fail(e); }
   };
 
+  // Wages-Combined first Days column: double-click to type your own days; the rounded Days and Amount follow it. Clearing the box goes back to automatic
+  const saveExactDays = async (id, n) => {
+    if (n !== "" && n > workingDays) return setNotice({ type: "error", text: `Days cannot be more than the working days (${workingDays}).` });
+    try { await saveEntry(month, id, { exactDaysManual: n }); setNotice({ type: "", text: "" }); } catch (e) { fail(e); }
+  };
+
   // Paysheet report P (Workers): double-click to type your own days; clearing the box goes back to automatic
   const savePaysheetP = async (id, n) => {
     if (n !== "" && n > workingDays) return setNotice({ type: "error", text: `P cannot be more than the working days (${workingDays}).` });
@@ -584,7 +591,7 @@ export default function Salaries() {
             <tr className="grp">
               <th colSpan={3}>Employee details</th>
               <th colSpan={8} className="num">Actual</th>
-              <th colSpan={3} className="num">Paysheet</th>
+              <th colSpan={4} className="num">Paysheet</th>
               <th colSpan={5} className="num">Deductions</th>
               <th colSpan={2} className="num">Payment</th>
             </tr>
@@ -593,7 +600,7 @@ export default function Salaries() {
               <th className="num">P</th><th className="num">L</th><th className="num">LP</th>
               <th className="num">Salary</th><th className="num">Days Amt</th>
               <th className="num">OT HRS</th><th className="num">OT AMT</th><th className="num">Total</th>
-              <th className="num">Salary</th><th className="num">Days</th><th className="num">Amount</th>
+              <th className="num">Salary</th><th className="num">Days</th><th className="num">Days</th><th className="num">Amount</th>
               <th className="num">ADV</th><th className="num">EPF</th><th className="num">ESI</th><th className="num">PT</th><th className="num">Total</th>
               <th className="num">Bank</th><th className="num">Cash</th>
             </tr>
@@ -611,6 +618,7 @@ export default function Salaries() {
                 <td className="num">{inr(r.otAmt)}</td>
                 <td className="num"><strong>{inr(r.totalEarnings)}</strong></td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
+                <td className="num"><DaysCell value={r.exactDays ?? 0} manual={r.exactDaysOverridden} onSave={(n) => saveExactDays(r.employeeId, n)} /></td>
                 <td className="num">{inr(r.bankDays ?? 0)}</td>
                 <td className="num">{inr(r.bankGross ?? 0)}</td>
                 <td className="num">{dblCell(r, "advance")}</td>
@@ -622,7 +630,7 @@ export default function Salaries() {
                 <td className="num">{inr(r.cash ?? 0)}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={21} className="empty">No employees to show for this month yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={22} className="empty">No employees to show for this month yet.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
@@ -635,6 +643,7 @@ export default function Salaries() {
                 <td className="num">{inr(total("otAmt"))}</td>
                 <td className="num">{inr(total("totalEarnings"))}</td>
                 <td className="num">{inr(total("paysheetSalary"))}</td>
+                <td></td>
                 <td></td>
                 <td className="num">{inr(total("bankGross"))}</td>
                 <td className="num">{inr(total("advance"))}</td>
