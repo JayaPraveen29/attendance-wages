@@ -101,16 +101,16 @@ export function buildEpf(calcs, month, entries = {}) {
     .filter(({ employee: e }) => e.epf === true)
     .map(({ calc, employee: e, lpDays, paidDays }) => {
       const salary = paidDays > 0 ? calc.paysheetSalary || 0 : 0;
-      const epfSalary = Math.min(salary, cap);
+      const epfSalary = Math.min(calc.bankGross || 0, cap);   // EPF Salary = Salary payable, capped at the wage ceiling
       const epf12 = Math.ceil(r2(epfSalary * EPF_RATE_PCT));          // any fraction rounds UP (1722.24 -> 1723), as on the EPF statement
       const fpfExempt = e.fpfExempt === true;
       const fpf833 = fpfExempt ? 0 : Math.round(epfSalary * FPF_RATE);
       const typed = manualDays(entries[e.id], "epfDays");
-      return { id: e.id, code: e.code, name: e.name, uan: e.uan || "", salary, epfSalary, epf12, fpf833, fpf367: epf12 - fpf833, days: typed ?? lpDays, daysManual: typed !== null, fpfExempt };
+      return { id: e.id, code: e.code, name: e.name, uan: e.uan || "", salary, payable: calc.bankGross || 0, epfSalary, epf12, fpf833, fpf367: epf12 - fpf833, days: typed ?? lpDays, daysManual: typed !== null, fpfExempt };
     })
     .sort(byCode)
     .map((r, i) => ({ ...r, sno: i + 1 }));
-  const t = { salary: sum(rows, "salary"), epfSalary: sum(rows, "epfSalary"), epf12: sum(rows, "epf12"), fpf833: sum(rows, "fpf833"), fpf367: sum(rows, "fpf367") };
+  const t = { salary: sum(rows, "salary"), payable: sum(rows, "payable"), epfSalary: sum(rows, "epfSalary"), epf12: sum(rows, "epf12"), fpf833: sum(rows, "fpf833"), fpf367: sum(rows, "fpf367") };
   const pensionBase = r2(rows.filter((r) => !r.fpfExempt).reduce((s, r) => s + r.epfSalary, 0));
   const a1 = t.epf12 + t.fpf367;
   const a2 = Math.round(t.epfSalary * ADMIN_RATE);

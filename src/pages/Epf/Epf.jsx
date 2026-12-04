@@ -32,14 +32,14 @@ export default function Epf() {
     { header: "S.No", value: (r) => r.sno, align: "left" },
     { header: "Name of Employee", value: (r) => r.name, align: "left" },
     { header: "UAN No", value: (r) => r.uan, align: "left" },
-    { header: "Salary", value: (r) => r.salary },
+    { header: "Salary payable", value: (r) => r.payable },
     { header: "EPF Salary", value: (r) => r.epfSalary },
     { header: "EPF @ 12%", value: (r) => r.epf12 },
     { header: "FPF @ 8.33%", value: (r) => r.fpf833 },
     { header: "FPF @ 3.67%", value: (r) => r.fpf367 },
     { header: "DAYS", value: (r) => r.days },
   ];
-  const totalsRow = ["", "", "", totals.salary, totals.epfSalary, totals.epf12, totals.fpf833, totals.fpf367, ""];
+  const totalsRow = ["", "", "", totals.payable, totals.epfSalary, totals.epf12, totals.fpf833, totals.fpf367, ""];
   // lines under the totals, laid out under the table columns (label | Rs. base under UAN | amounts under EPF @ 12% / FPF @ 8.33%)
   const blocks = [
     { cells: ["1", "EPF", "", "", "", a.epf, "", "", ""] },
@@ -75,7 +75,7 @@ export default function Epf() {
           <thead>
             <tr>
               <th>S.No</th><th>Name of Employee</th><th>UAN No</th>
-              <th className="num">Salary</th><th className="num">EPF Salary</th><th className="num">EPF @ 12%</th>
+              <th className="num">Salary payable</th><th className="num">EPF Salary</th><th className="num">EPF @ 12%</th>
               <th className="num">FPF @ 8.33%</th><th className="num">FPF @ 3.67%</th><th className="num">DAYS</th>
             </tr>
           </thead>
@@ -83,7 +83,7 @@ export default function Epf() {
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{r.sno}</td><td>{r.name}</td><td>{r.uan || "—"}</td>
-                <td className="num">{inr(r.salary)}</td><td className="num">{inr(r.epfSalary)}</td><td className="num">{inr(r.epf12)}</td>
+                <td className="num">{inr(r.payable)}</td><td className="num">{inr(r.epfSalary)}</td><td className="num">{inr(r.epf12)}</td>
                 <td className="num">{inr(r.fpf833)}</td><td className="num">{inr(r.fpf367)}</td><td className="num"><DaysCell value={r.days} manual={r.daysManual} onSave={(n) => saveDays(r.id, n)} /></td>
               </tr>
             ))}
@@ -93,7 +93,7 @@ export default function Epf() {
             <tfoot>
               <tr>
                 <td colSpan={3}>Total ({rows.length})</td>
-                <td className="num">{inr(totals.salary)}</td><td className="num">{inr(totals.epfSalary)}</td><td className="num">{inr(totals.epf12)}</td>
+                <td className="num">{inr(totals.payable)}</td><td className="num">{inr(totals.epfSalary)}</td><td className="num">{inr(totals.epf12)}</td>
                 <td className="num">{inr(totals.fpf833)}</td><td className="num">{inr(totals.fpf367)}</td><td></td>
               </tr>
               {blocks.map((b, i) => (
