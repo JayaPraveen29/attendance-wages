@@ -416,21 +416,38 @@ export default function Salaries() {
     );
   };
 
-  // Salary payable (Admin / Field paysheets): double-click to type your own amount; 0 / empty goes back to automatic
+  // Salary payable: double-click to type your own amount; 0 / empty goes back to automatic.
+  // Saved straight from what is typed in the box (not from a draft), and a failed save is shown instead of looking saved.
+  const savePayable = async (r, raw) => {
+    setEditCell(null);
+    const text = String(raw ?? "").trim();
+    const n = text === "" ? 0 : Number(text);
+    if (!Number.isFinite(n) || n < 0) return setNotice({ type: "error", text: "Salary payable must be a number (0 or empty = automatic)." });
+    const current = Number(entries[r.employeeId]?.salaryPayable) || 0;
+    if (n === current || (n === r.bankGross && current === 0)) return;   // nothing changed
+    try {
+      await saveEntry(month, r.employeeId, { salaryPayable: n });
+      setNotice({ type: "", text: "" });
+    } catch (e) {
+      setNotice({ type: "error", text: `Salary payable for ${r.name} was NOT saved: ${e.message}` });
+    }
+  };
   const payableCell = (r) => {
     if (editCell && editCell.id === r.employeeId && editCell.k === "salaryPayable") {
       return (
         <input
           className="cell-input" type="number" min="0" step="1" autoFocus placeholder={String(r.bankGross)}
-          value={merged(r.employeeId).salaryPayable ?? ""}
-          onChange={(e) => setDraft(r.employeeId, "salaryPayable", e.target.value)}
-          onBlur={() => { commit(r.employeeId, "salaryPayable"); setEditCell(null); }}
-          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+          defaultValue={r.bankGross}
+          onFocus={(e) => e.target.select()}
+          onBlur={(e) => savePayable(r, e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditCell(null); }}
         />
       );
     }
     return (
-      <span className="adv-cell" title="Double-click to edit" onDoubleClick={() => setEditCell({ id: r.employeeId, k: "salaryPayable" })}>
+      <span className="adv-cell" style={r.payableOverridden ? { fontWeight: 700 } : undefined}
+        title={r.payableOverridden ? "Typed by hand (double-click to change; clear it or type 0 to go back to automatic)" : "Double-click to edit"}
+        onDoubleClick={() => setEditCell({ id: r.employeeId, k: "salaryPayable" })}>
         {inr(r.bankGross)}
       </span>
     );
