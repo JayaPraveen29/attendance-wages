@@ -145,7 +145,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     present: c.Present, halfDay: c["Half day"], hdLeave, leave: l, ls: lsShown, absent: c.Absent, lp,
     paidDays, earned, otHours, otAmt, hra, epf, esi, pt, ptOverridden, epfOverridden, esiOverridden, advance,
     totalEarnings, totalDeductions,
-    perDay: r2(perDay), bankDays, bankDaysOverridden: bankDaysManual !== null, bankGross, payableOverridden, bank, cash,
+    perDay: r2(perDay), exactDays: perDay > 0 ? r2(totalEarnings / perDay) : 0, bankDays, bankDaysOverridden: bankDaysManual !== null, bankGross, payableOverridden, bank, cash,
     net: r2(bank + cash),                                      // total actually paid out (Bank + Cash)
   };
 }
