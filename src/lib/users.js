@@ -17,7 +17,7 @@ import {
 } from "firebase/auth";
 import {
   collection, doc, deleteDoc, updateDoc, onSnapshot,
-  runTransaction, serverTimestamp, query, orderBy,
+  runTransaction, serverTimestamp,
 } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
@@ -59,11 +59,13 @@ export async function requestAccess({ name, email, password, role }) {
   }
 }
 
+// Reads every user and sorts them here (oldest first). The list is NOT sorted by the database (orderBy "createdAt"),
+// because a user record without a createdAt value would then be left out of the Approvals page completely.
+const createdMs = (u) => (u.createdAt && typeof u.createdAt.toMillis === "function" ? u.createdAt.toMillis() : 0);
 export function listenUsers(callback, onError) {
-  const q = query(collection(db, "users"), orderBy("createdAt", "asc"));
   return onSnapshot(
-    q,
-    (snap) => callback(snap.docs.map((d) => ({ uid: d.id, ...d.data() }))),
+    collection(db, "users"),
+    (snap) => callback(snap.docs.map((d) => ({ uid: d.id, ...d.data() })).sort((a, b) => createdMs(a) - createdMs(b))),
     onError
   );
 }
