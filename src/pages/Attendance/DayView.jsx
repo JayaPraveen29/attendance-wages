@@ -2,7 +2,7 @@
 // Workers and Casuals also get an OT (hours) box. With a range, the status / OT you set is applied to every day in it.
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, STATUSES, HD_LEAVE, LEAVE_SANCTIONED, statusesFor, statusLabel, usesLeaveSanctioned } from "../../lib/attendance";
+import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, STATUSES, HD_LEAVE, LEAVE_SANCTIONED, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
 import { todayStr, dayLabel } from "../../lib/dates";
 
 const MAX_DAYS = 62;
@@ -53,8 +53,9 @@ export default function DayView({ employees }) {
   const changeTo = (v) => { setTo(v); if (v && from && v < from) setFrom(v); };
   const goToday = () => { setFrom(todayStr()); setTo(todayStr()); };
 
-  const mark = async (emp, status) => {
+  const mark = async (emp, clicked, cur) => {
     if (!dates.length || tooLong) return;
+    const status = nextStatus(cur, clicked, emp);
     setBusyId(emp.id);
     setError("");
     try { await Promise.all(dates.map((d) => setAttendance(emp.id, d, status, profile.name))); }
@@ -151,7 +152,7 @@ export default function DayView({ employees }) {
         {summary.map(([s, n]) => (
           <div key={s} className={`stat ${{ Present: "present", "Half day": "half", "HD Leave": "half", LS: "leave", Leave: "leave", Absent: "absent", Holiday: "holiday" }[s]}`}>
             <div className="label">{s === "Present" && showLs ? "P + LS" : statusLabel(s)}</div>
-            <div className="value">{s === "Present" && showLs ? `${n - 0.5 * cnt(HD_LEAVE)} + ${cnt(LEAVE_SANCTIONED) + 0.5 * cnt(HD_LEAVE)} = ${n + cnt(LEAVE_SANCTIONED)}` : n}</div>
+            <div className="value">{s === "Present" && showLs ? `${n} + ${cnt(LEAVE_SANCTIONED) + 0.5 * cnt(HD_LEAVE)} = ${n + cnt(LEAVE_SANCTIONED) + 0.5 * cnt(HD_LEAVE)}` : n}</div>
           </div>
         ))}
         <div className="stat"><div className="label">Not marked yet</div><div className="value">{unmarked}</div></div>
@@ -177,8 +178,8 @@ export default function DayView({ employees }) {
                     <div className="seg">
                       {statusesFor(e).map((s) => (
                         <button key={s} disabled={busyId === e.id}
-                          className={`seg-btn ${cur === s ? "on " + s.replace(" ", "") : ""}`}
-                          onClick={() => mark(e, s)}>{statusLabel(s, e)}</button>
+                          className={`seg-btn ${isStatusOn(cur, s) ? "on " + s.replace(" ", "") : ""}`}
+                          onClick={() => mark(e, s, cur)}>{statusLabel(s, e)}</button>
                       ))}
                       <button disabled={busyId === e.id || recs.length === 0} className="seg-btn unmark"
                         title="Remove the posted attendance" onClick={() => unmark(e)}>Unmark</button>

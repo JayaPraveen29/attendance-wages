@@ -2,7 +2,7 @@
 // Workers and Casuals also get an OT (hours) box for each day.
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, statusesFor, statusLabel, usesLeaveSanctioned } from "../../lib/attendance";
+import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
 import { thisMonth, datesOfMonth, dayLabel, todayStr } from "../../lib/dates";
 
 const MAX_DAYS = 92;
@@ -61,7 +61,7 @@ export default function EmployeeView({ employees }) {
   // H.d leave sanctioned = 0.5 in P + 0.5 sanctioned leave, so it adds nothing to LP.
   const pDays = counts.Present + 0.5 * counts["Half day"] + 0.5 * counts["HD Leave"];
   // "P + LS" card: P = Present + half of each Half day; LS = Leave sanctioned + half of each H.d leave sanctioned
-  const pOnly = counts.Present + 0.5 * counts["Half day"];
+  const pOnly = pDays; // Present + half of each Half day + the present half of each H.d leave sanctioned
   const lsPart = counts.LS + 0.5 * counts["HD Leave"];
   const lpDays = Math.max(0, (days.length - counts.Holiday) - pDays - (usesLeaveSanctioned(emp) ? counts.LS : counts.Leave + counts.LS) - 0.5 * counts["HD Leave"]);
   const today = todayStr();
@@ -70,7 +70,8 @@ export default function EmployeeView({ employees }) {
   const changeFrom = (v) => { setFrom(v); if (v && to && v > to) setTo(v); };
   const changeTo = (v) => { setTo(v); if (v && from && v < from) setFrom(v); };
 
-  const mark = async (date, status) => {
+  const mark = async (date, clicked, cur) => {
+    const status = nextStatus(cur, clicked, emp);
     setBusyDate(date); setError("");
     try { await setAttendance(emp.id, date, status, profile.name); }
     catch (e) { setError(e.message); }
@@ -175,8 +176,8 @@ export default function EmployeeView({ employees }) {
                         <div className="seg">
                           {statusesFor(emp).map((s) => (
                             <button key={s} disabled={busyDate === d}
-                              className={`seg-btn ${cur === s ? "on " + s.replace(" ", "") : ""}`}
-                              onClick={() => mark(d, s)}>{statusLabel(s, emp)}</button>
+                              className={`seg-btn ${isStatusOn(cur, s) ? "on " + s.replace(" ", "") : ""}`}
+                              onClick={() => mark(d, s, cur)}>{statusLabel(s, emp)}</button>
                           ))}
                           <button disabled={busyDate === d || !cur} className="seg-btn unmark"
                             title="Remove the posted attendance" onClick={() => unmark(d)}>Unmark</button>

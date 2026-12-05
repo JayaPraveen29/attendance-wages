@@ -12,8 +12,8 @@ export const STATUSES = ["Present", "Half day", "Leave", "Absent", "Holiday"];
 export const STATUS_SHORT = { Present: "P", "Half day": "H", "HD Leave": "HL", LS: "LS", Leave: "L", Absent: "A", Holiday: "HD" };
 export const STATUS_BADGE = { Present: "green", "Half day": "amber", "HD Leave": "amber", LS: "grey", Leave: "grey", Absent: "red", Holiday: "amber" };
 
-// Admin Staff and Field Staff keep the normal "Leave" button (shown as LS only on the Salaries paysheets) and also get
-// "H.d leave sanctioned" (stored as "HD Leave"): it counts 0.5 in Present and the other 0.5 falls in LP.
+// Admin Staff and Field Staff get "Half day" and "Leave sanctioned" buttons that can be ON TOGETHER.
+// Both on = one day stored as "HD Leave": 0.5 counts in P and the other 0.5 in LS (nothing in LP).
 export const HD_LEAVE = "HD Leave";
 export const LEAVE_SANCTIONED = "LS"; // stored value of the "Leave sanctioned" button (paid; shown in the LS column)
 // Older builds may have stored the button text itself; read it as LS.
@@ -21,7 +21,22 @@ const normStatus = (st) => (st === "Leave sanctioned" ? "LS" : st);
 export const LS_CATEGORIES = ["Admin Staff", "Field Staff"];
 export const usesLeaveSanctioned = (emp) => LS_CATEGORIES.includes(emp?.category);
 export const statusesFor = (emp) =>
-  usesLeaveSanctioned(emp) ? ["Present", "Half day", HD_LEAVE, LEAVE_SANCTIONED, "Leave", "Absent", "Holiday"] : STATUSES;
+  usesLeaveSanctioned(emp) ? ["Present", "Half day", LEAVE_SANCTIONED, "Leave", "Absent", "Holiday"] : STATUSES;
+
+// Is this button lit for the stored status? Half day and Leave sanctioned both light up for "HD Leave".
+export const isStatusOn = (cur, button) =>
+  cur === button || (cur === HD_LEAVE && (button === "Half day" || button === LEAVE_SANCTIONED));
+
+// What gets stored when `clicked` is pressed while `cur` is the current status (only Admin / Field staff see both buttons).
+//   Leave sanctioned + click Half day  -> HD Leave      Half day + click Leave sanctioned -> HD Leave
+//   HD Leave + click Half day          -> Leave sanctioned (half day switched off)
+//   HD Leave + click Leave sanctioned  -> Half day (leave sanctioned switched off)
+export const nextStatus = (cur, clicked, emp) => {
+  if (!usesLeaveSanctioned(emp)) return clicked;
+  if (clicked === "Half day") return cur === LEAVE_SANCTIONED ? HD_LEAVE : cur === HD_LEAVE ? LEAVE_SANCTIONED : clicked;
+  if (clicked === LEAVE_SANCTIONED) return cur === "Half day" ? HD_LEAVE : cur === HD_LEAVE ? "Half day" : clicked;
+  return clicked;
+};
 export const statusLabel = (status, emp) =>
   status === HD_LEAVE ? "H.d leave sanctioned"
     : status === LEAVE_SANCTIONED ? "Leave sanctioned"

@@ -82,7 +82,7 @@ export default function GiriBihar() {
           : Number(e.monthlySalary) > 0 ? Number(e.monthlySalary)
           : Number(e.actualSalary) > 0 ? Number(e.actualSalary) : Number(e.grossSalary) || 0;
         const dayRate = isDaily ? rate : rate / PAY_DIVISOR;
-        const days = c.Present + 0.5 * c["Half day"];
+        const days = c.Present + 0.5 * c["Half day"] + 0.5 * (c["HD Leave"] || 0);
         const ot = m.casualOt !== undefined && m.casualOt !== "" ? Number(m.casualOt) || 0 : (otByEmp[e.id] || 0);
         const dAmt = Math.round(dayRate * days);
         const otAmt = Math.round((dayRate / OT_HOURS_PER_DAY) * ot);

@@ -28,7 +28,8 @@ export default function MonthGrid({ employees }) {
       const id = key.slice(0, key.lastIndexOf("_"));
       const t = (out[id] = out[id] || { present: 0, leave: 0, absent: 0, ot: 0 });
       if (r.status === "Present") t.present += 1;
-      else if (r.status === "Half day" || r.status === "HD Leave") t.present += 0.5;
+      else if (r.status === "Half day") t.present += 0.5;
+      else if (r.status === "HD Leave") { t.present += 0.5; t.leave += 0.5; } // 0.5 P + 0.5 LS
       else if (r.status === "LS" || r.status === "Leave") t.leave += 1;
       else if (r.status === "Absent") t.absent += 1;
       if (r.status) t.ot += r.ot || 0;
