@@ -36,3 +36,25 @@ table.abs th, table.abs td { white-space: nowrap; }
 /* WAGES-ABS: grouped header row (Actual / Paysheet / Deductions / Payment) */
 table.abs tr.grp th { text-align: center; border-bottom: 1px solid var(--border); }
 table.abs th, table.abs td { white-space: nowrap; }
+/* Frozen first columns: Emp ID / S.No and Name stay visible when the report is scrolled to the right.
+   frz-id: Emp ID + Name   frz-sno: S.No + Name   frz-abs: No. + Emp ID + Name (Wages - Combined) */
+table.frz { --w1: 90px; --w2: 190px; --w3: 190px; }
+table.frz-sno { --w1: 60px; --w2: 190px; }
+table.frz-abs { --w1: 56px; --w2: 90px; --w3: 190px; }
+table.frz th:nth-child(-n+3), table.frz td:nth-child(-n+3) { box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
+table.frz thead tr:not(.grp) th:nth-child(1), table.frz tbody td:nth-child(1) { position: sticky; left: 0; z-index: 2; width: var(--w1); min-width: var(--w1); max-width: var(--w1); }
+table.frz thead tr:not(.grp) th:nth-child(2), table.frz tbody td:nth-child(2) { position: sticky; left: var(--w1); z-index: 2; width: var(--w2); min-width: var(--w2); max-width: var(--w2); }
+table.frz-abs thead tr:not(.grp) th:nth-child(2), table.frz-abs tbody td:nth-child(2) { width: var(--w2); }
+table.frz-abs thead tr:not(.grp) th:nth-child(3), table.frz-abs tbody td:nth-child(3) { position: sticky; left: calc(var(--w1) + var(--w2)); z-index: 2; width: var(--w3); min-width: var(--w3); max-width: var(--w3); }
+/* the group header row and the Total row: their first cell spans the frozen columns */
+table.frz tr.grp th:first-child, table.frz tfoot td:first-child { position: sticky; left: 0; z-index: 2; }
+/* opaque backgrounds so scrolled columns do not show through */
+table.frz tbody td:nth-child(-n+3) { background: var(--card-bg); }
+table.frz tbody tr:hover td:nth-child(-n+3) { background: #f6faf8; }
+table.frz thead th:nth-child(-n+3), table.frz tr.grp th:first-child, table.frz tfoot td:first-child { background: #eaf1ee; }
+/* a thin edge after the last frozen column (Name) */
+table.frz:not(.frz-abs) thead tr:not(.grp) th:nth-child(2), table.frz:not(.frz-abs) tbody td:nth-child(2),
+table.frz-abs thead tr:not(.grp) th:nth-child(3), table.frz-abs tbody td:nth-child(3) { box-shadow: 1px 0 0 var(--border); }
+@media print {
+  table.frz thead th, table.frz tbody td, table.frz tfoot td, table.frz tr.grp th { position: static !important; max-width: none; overflow: visible; }
+}

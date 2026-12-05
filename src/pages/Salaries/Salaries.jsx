@@ -526,7 +526,7 @@ export default function Salaries() {
 
       {isDirectors ? (
       <div className="table-wrap">
-        <table className="data pay">
+        <table className="data pay frz frz-sno">
           <thead>
             <tr>
               <th>S.No</th><th>Name</th>
@@ -560,7 +560,7 @@ export default function Salaries() {
       </div>
       ) : isCasuals ? (
       <div className="table-wrap">
-        <table className="data pay">
+        <table className="data pay frz frz-sno">
           <thead>
             <tr>
               <th>S.No</th><th>Name</th>
@@ -598,7 +598,7 @@ export default function Salaries() {
       </div>
       ) : isAbs ? (
       <div className="table-wrap">
-        <table className="data pay abs">
+        <table className="data pay abs frz frz-abs">
           <thead>
             <tr className="grp">
               <th colSpan={3}>Employee details</th>
@@ -672,7 +672,7 @@ export default function Salaries() {
       </div>
       ) : report === "actual" ? (
       <div className="table-wrap">
-        <table className="data pay">
+        <table className="data pay frz frz-id">
           <thead>
             <tr>
               <th>Emp ID</th><th>Name</th>
@@ -729,7 +729,7 @@ export default function Salaries() {
       </div>
       ) : (
       <div className="table-wrap">
-        <table className="data pay">
+        <table className="data pay frz frz-id">
           <thead>
             <tr>
               <th>Emp ID</th><th>Name</th>
