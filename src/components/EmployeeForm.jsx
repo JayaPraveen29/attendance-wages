@@ -318,6 +318,7 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
         <label><input type="checkbox" checked={f.epf} onChange={set("epf")} /> EPF applicable</label>
         <label><input type="checkbox" checked={f.esi} onChange={set("esi")} /> ESI applicable</label>
         <label><input type="checkbox" checked={!!f.ptApplicable} onChange={set("ptApplicable")} /> PT applicable</label>
+        <label><input type="checkbox" checked={!!f.epfAbove58} onChange={set("epfAbove58")} /> Above 58 years EPF applicable</label>
         {isWorker && (
           <label><input type="checkbox" checked={f.otApplicable !== false} onChange={set("otApplicable")} /> OT applicable</label>
         )}

@@ -4,8 +4,8 @@
 //   Salary       = the employee's Paysheet salary (0 when there are no paid days at all in the month)
 //   EPF Salary   = Salary, capped at the EPF wage ceiling (25,000)
 //   EPF @ 12%    = EPF Salary x 12%, rounded UP to the next rupee (1722.24 -> 1723)
-//   FPF @ 8.33%  = ROUND(EPF Salary x 8.33%)   (0 when "Pension (FPF 8.33%) not applicable" is ticked on the employee)
-//   FPF @ 3.67%  = EPF @ 12% - FPF @ 8.33%
+//   EPS @ 8.33%  = ROUND(EPF Salary x 8.33%)   (0 when "Pension (FPF 8.33%) not applicable" is ticked on the employee)
+//   FPF @ 3.67%  = EPF @ 12% - EPS @ 8.33%   (above 58 years and kept on EPF: EPS @ 8.33% = 0 and this column = EPF @ 12%)
 //   DAYS         = loss of pay days (working days - paid days)
 // Totals block:
 //   1  EPF (12% column total) + FPF @ 3.67% total
@@ -98,20 +98,23 @@ const manualDays = (entry, key) => (entry && entry[key] !== undefined && entry[k
 export function buildEpf(calcs, month, entries = {}) {
   const cap = epfCapFor(month);
   const rows = calcs
-    .filter(({ calc, employee: e }) => e.epf === true && !calc.pastAge)   // 58 years completed: not on the EPF statement
+    .filter(({ calc, employee: e }) => e.epf === true && !calc.epfStopped)   // 58 years completed (and not ticked "Above 58 years EPF applicable"): not on the EPF statement
     .map(({ calc, employee: e, lpDays, paidDays }) => {
       const salary = paidDays > 0 ? calc.paysheetSalary || 0 : 0;
       const epfSalary = Math.min(calc.bankGross || 0, cap);   // EPF Salary = Salary payable, capped at the wage ceiling
       const epf12 = Math.ceil(r2(epfSalary * EPF_RATE_PCT));          // any fraction rounds UP (1722.24 -> 1723), as on the EPF statement
       const fpfExempt = e.fpfExempt === true;
-      const fpf833 = fpfExempt ? 0 : Math.round(epfSalary * FPF_RATE);
+      // "Above 58 years EPF applicable" ticked on the employee: no pension. EPS @ 8.33% is 0 and the "@ 3.67%" column
+      // is a copy of the EPF @ 12% value.
+      const above58 = e.epfAbove58 === true;   // the tick alone decides (the date of birth is not needed)
+      const fpf833 = fpfExempt || above58 ? 0 : Math.round(epfSalary * FPF_RATE);
       const typed = manualDays(entries[e.id], "epfDays");
-      return { id: e.id, code: e.code, name: e.name, uan: e.uan || "", salary, payable: calc.bankGross || 0, epfSalary, epf12, fpf833, fpf367: epf12 - fpf833, days: typed ?? lpDays, daysManual: typed !== null, fpfExempt };
+      return { id: e.id, code: e.code, name: e.name, uan: e.uan || "", salary, payable: calc.bankGross || 0, epfSalary, epf12, fpf833, fpf367: above58 ? epf12 : epf12 - fpf833, days: typed ?? lpDays, daysManual: typed !== null, fpfExempt, above58 };
     })
     .sort(byCode)
     .map((r, i) => ({ ...r, sno: i + 1 }));
   const t = { salary: sum(rows, "salary"), payable: sum(rows, "payable"), epfSalary: sum(rows, "epfSalary"), epf12: sum(rows, "epf12"), fpf833: sum(rows, "fpf833"), fpf367: sum(rows, "fpf367") };
-  const pensionBase = r2(rows.filter((r) => !r.fpfExempt).reduce((s, r) => s + r.epfSalary, 0));
+  const pensionBase = r2(rows.filter((r) => !r.fpfExempt && !r.above58).reduce((s, r) => s + r.epfSalary, 0));
   const a1 = t.epf12 + t.fpf367;
   const a2 = Math.round(t.epfSalary * ADMIN_RATE);
   const a10 = t.fpf833;

@@ -35,15 +35,15 @@ export default function Epf() {
     { header: "Salary payable", value: (r) => r.payable },
     { header: "EPF Salary", value: (r) => r.epfSalary },
     { header: "EPF @ 12%", value: (r) => r.epf12 },
-    { header: "FPF @ 8.33%", value: (r) => r.fpf833 },
+    { header: "EPS @ 8.33%", value: (r) => r.fpf833 },
     { header: "FPF @ 3.67%", value: (r) => r.fpf367 },
     { header: "DAYS", value: (r) => r.days },
   ];
   const totalsRow = ["", "", "", totals.payable, totals.epfSalary, totals.epf12, totals.fpf833, totals.fpf367, ""];
-  // lines under the totals, laid out under the table columns (label | Rs. base under UAN | amounts under EPF @ 12% / FPF @ 8.33%)
+  // lines under the totals, laid out under the table columns (label | Rs. base under UAN | amounts under EPF @ 12% / EPS @ 8.33%)
   const blocks = [
     { cells: ["1", "EPF", "", "", "", a.epf, "", "", ""] },
-    { cells: ["", "FPF", "", "", "", a.fpf, a.a1, "", ""] },
+    { cells: ["", "EPS", "", "", "", a.fpf, a.a1, "", ""] },
     { cells: ["2", "A/c No. 2 @ 0.50% on Rs.", a.a2Base, "", "", "", a.a2, "", ""] },
     { cells: ["3", "A/c No. 10 @ 8.33% on Rs.", a.a10Base, "", "", "", a.a10, "", ""] },
     { cells: ["4", "A/c No. 21 @ 0.50% on Rs.", a.a21Base, "", "", "", a.a21, "", ""] },
@@ -76,7 +76,7 @@ export default function Epf() {
             <tr>
               <th>S.No</th><th>Name of Employee</th><th>UAN No</th>
               <th className="num">Salary payable</th><th className="num">EPF Salary</th><th className="num">EPF @ 12%</th>
-              <th className="num">FPF @ 8.33%</th><th className="num">FPF @ 3.67%</th><th className="num">DAYS</th>
+              <th className="num">EPS @ 8.33%</th><th className="num">FPF @ 3.67%</th><th className="num">DAYS</th>
             </tr>
           </thead>
           <tbody>

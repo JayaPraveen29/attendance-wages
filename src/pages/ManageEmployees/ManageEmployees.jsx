@@ -241,6 +241,7 @@ export default function ManageEmployees() {
               <Detail label="EPF applicable" value={viewed.epf ? "Yes" : "No"} />
               <Detail label="ESI applicable" value={viewed.esi ? "Yes" : "No"} />
               <Detail label="PT applicable" value={viewed.ptApplicable ? "Yes" : "No"} />
+              <Detail label="Above 58 years EPF applicable" value={viewed.epfAbove58 ? "Yes" : "No"} />
             </Section>
 
             <Section title="Identity">
