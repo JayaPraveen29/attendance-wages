@@ -9,13 +9,13 @@ import { headingLines, companyHeading, PDF_SIGNATURES, TOTAL_HEADERS, PDF_SKIP_H
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : Number(v));
 
 // ["Total", "", 1200, ...] -- "Total" label in the first text column, sums under TOTAL_HEADERS
-function totalsRow(columns, rows) {
+function totalsRow(columns, rows, showCount = true) {
   return columns.map((c, i) => {
     if (TOTAL_HEADERS.has(c.header)) {
       const sum = rows.reduce((t, r) => t + (isNaN(num(c.value(r))) ? 0 : num(c.value(r))), 0);
       return Math.round(sum * 100) / 100;
     }
-    return i === 1 ? `Total (${rows.length})` : "";
+    return i === 1 ? (showCount ? `Total (${rows.length})` : "Total") : "";
   });
 }
 
@@ -123,12 +123,12 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     startY: y - 1,
     head: [cols.map((c) => headerText(c.header))],
     body: rows.map((r) => cols.map((c) => show(c.value(r)))),
-    foot: [totalsRow(cols, rows).map(show)],
+    foot: [totalsRow(cols, rows, false).map(show)],   // PDF: just "Total", no employee count
     showFoot: "lastPage",
     theme: "grid",
     tableWidth: compact ? "wrap" : "auto",
     margin: { left, right: margin, top: landscapeTop(portrait), bottom: 10 },
-    styles: { font: "helvetica", fontSize: compact ? 6.5 : 7.5, cellPadding: compact ? { top: 1, bottom: 1, left: 1.2, right: 1.2 } : 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
+    styles: { font: "helvetica", fontSize: compact ? 7.2 : 8.5, cellPadding: compact ? { top: 1, bottom: 1, left: 1.2, right: 1.2 } : 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
     headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold", halign: "center", valign: "middle" },
     footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold" },
     columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: textHeaders.has(c.header) ? "left" : "right" }])),
