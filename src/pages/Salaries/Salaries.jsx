@@ -130,12 +130,13 @@ const CASUAL_CSV_COLUMNS = [
   { header: "Total", value: (r) => r.total },
 ];
 
-// Directors paysheet: S.No, Name, Income, TDS
+// Directors paysheet: S.No, Name, Income, TDS, Others
 const DIRECTOR_CSV_COLUMNS = [
   { header: "S.No", value: (r) => r.sno },
   { header: "Name", value: (r) => r.name },
   { header: "Income", value: (r) => r.income },
   { header: "TDS", value: (r) => r.tds },
+  { header: "Others", value: (r) => r.others },
   { header: "Total", value: (r) => r.total },
 ];
 
@@ -291,18 +292,18 @@ export default function Salaries() {
   const casualTotal = (k) => sumRows(casualRows, k);
 
   // ---- Directors paysheet ---- (no attendance, no OT)
-  //   Income = the salary entered on the employee      TDS = typed here (double-click), saved per month (a deduction)
-  //   Total  = Income - TDS
+  //   Income = the salary entered on the employee      TDS, Others = typed here (double-click), saved per month (deductions)
+  //   Total  = Income - TDS - Others
   const directorRows = useMemo(() => (
     employees
       .filter((e) => e.category === "Directors" && e.active)
       .sort(byCode)
       .map((e, i) => {
         const m = { ...(entries[e.id] || {}), ...(drafts[e.id] || {}) };
-        return { employeeId: e.id, sno: i + 1, name: e.name, income: Number(e.grossSalary) || 0, tds: Number(m.tds) || 0 };
+        return { employeeId: e.id, sno: i + 1, name: e.name, income: Number(e.grossSalary) || 0, tds: Number(m.tds) || 0, others: Number(m.others) || 0 };
       })
       .map((r) => {
-        return { ...r, total: r.income - r.tds };
+        return { ...r, total: r.income - r.tds - r.others };
       })
       .filter((r) => r.total !== 0)                               // nothing to pay -> not listed
       .map((r, i) => ({ ...r, sno: i + 1 }))
@@ -520,7 +521,7 @@ export default function Salaries() {
           <thead>
             <tr>
               <th>S.No</th><th>Name</th>
-              <th className="num">Income</th><th className="num">TDS</th><th className="num">Total</th>
+              <th className="num">Income</th><th className="num">TDS</th><th className="num">Others</th><th className="num">Total</th>
             </tr>
           </thead>
           <tbody>
@@ -529,10 +530,11 @@ export default function Salaries() {
                 <td>{r.sno}</td><td>{r.name}</td>
                 <td className="num">{inr(r.income)}</td>
                 <td className="num">{dblCell(r, "tds")}</td>
+                <td className="num">{dblCell(r, "others")}</td>
                 <td className="num"><strong>{inr(r.total)}</strong></td>
               </tr>
             ))}
-            {directorRows.length === 0 && <tr><td colSpan={5} className="empty">No directors to show yet.</td></tr>}
+            {directorRows.length === 0 && <tr><td colSpan={6} className="empty">No directors to show yet.</td></tr>}
           </tbody>
           {directorRows.length > 0 && (
             <tfoot>
@@ -540,6 +542,7 @@ export default function Salaries() {
                 <td colSpan={2}>Total ({directorRows.length})</td>
                 <td className="num">{inr(directorTotal("income"))}</td>
                 <td className="num">{inr(directorTotal("tds"))}</td>
+                <td className="num">{inr(directorTotal("others"))}</td>
                 <td className="num">{inr(directorTotal("total"))}</td>
               </tr>
             </tfoot>

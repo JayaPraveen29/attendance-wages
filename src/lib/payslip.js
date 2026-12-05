@@ -14,12 +14,13 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
   if (e.category === "Directors") {
     const income = num(e.grossSalary);
     const tds = num(entry?.tds);
+    const others = num(entry?.others);                       // typed on the Directors paysheet; shown on the payslip's last deduction line
     return {
       daysLabel: "",
-      lines: { basic: income, incentive: 0, other: 0, pt: 0, esi: 0, epf: 0, tds, advance: 0 },
+      lines: { basic: income, incentive: 0, other: 0, pt: 0, esi: 0, epf: 0, tds, advance: 0, others },
       earnings: [{ label: "Income", amount: income }],
-      deductions: [{ label: "TDS", amount: tds }],
-      gross: income, totalDeductions: tds, net: income - tds,
+      deductions: [{ label: "TDS", amount: tds }, { label: "Others", amount: others }],
+      gross: income, totalDeductions: tds + others, net: income - tds - others,
     };
   }
 

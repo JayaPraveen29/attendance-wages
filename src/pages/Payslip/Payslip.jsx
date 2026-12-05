@@ -89,7 +89,8 @@ export default function Payslip() {
 
   // ST has "Others" where SIEC has "Advance" as the last deduction line
   const L = slip?.lines;
-  const lastDed = L ? L.advance : 0;
+  const isDirector = emp?.category === "Directors"; // Directors: the last deduction line is "Others" (typed on the Directors paysheet)
+  const lastDed = L ? (isDirector ? L.others : L.advance) : 0;
 
   return (
     <div className="page">
@@ -146,7 +147,7 @@ export default function Payslip() {
               <tr><td>Incentive Pay</td><td className="amt">{inr(L.incentive)}</td><td>E S I</td><td className="amt">{inr(L.esi)}</td></tr>
               <tr><td>Other Allowances</td><td className="amt">{inr(L.other)}</td><td>E P F</td><td className="amt">{inr(L.epf)}</td></tr>
               <tr><td>&nbsp;</td><td></td><td>TDS</td><td className="amt">{inr(L.tds)}</td></tr>
-              <tr><td>&nbsp;</td><td></td><td>{co.lastDeduction}</td><td className="amt">{inr(lastDed)}</td></tr>
+              <tr><td>&nbsp;</td><td></td><td>{isDirector ? "Others" : co.lastDeduction}</td><td className="amt">{inr(lastDed)}</td></tr>
               <tr className="ps-total"><td className="ctr">Total Earnings</td><td className="amt">{inr(slip.gross, true)}</td><td className="ctr">Total Deductions</td><td className="amt">{inr(slip.totalDeductions, true)}</td></tr>
               <tr className="ps-net"><td></td><td></td><td className="rgt">Net Pay</td><td className="amt">{inr(slip.net, true)}</td></tr>
             </tbody>

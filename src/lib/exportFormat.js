@@ -57,7 +57,7 @@ export const PDF_SIGNATURES = { left: "Prepared by", center: "Checked by", right
 export const TOTAL_HEADERS = new Set([
   "Salary", "Days Amt", "OT HRS", "OT AMT", "Total", "ADV", "EPF", "ESI", "PT", "Bank", "Amt (Cash)",
   "Paysheet salary", "Salary payable", "Total deductions", "Bank transfer", "Amount", "Cash",
-  "OT", "D.Amt", "OT Amt", "Income", "TDS",
+  "OT", "D.Amt", "OT Amt", "Income", "TDS", "Others",
 ]);
 
 // Columns left out of the PDF (they stay in the Excel file).
