@@ -18,6 +18,7 @@ import "./Salaries.css";
 // cells that can be typed over by hand; empty = automatic
 const OVERRIDE_KEYS = ["epf", "esi"];
 
+const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const inr = (n) => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 // Present shown on the sheet = full days + half of each half day (e.g. 20 + 2 half days = 21)
@@ -32,7 +33,8 @@ const paysheetLp = (r, wd) => Math.max(0, wd - paysheetP(r));
 // (an "H.d leave sanctioned" day is 0.5 in P and 0.5 in LS, so nothing lands in LP; r.leave already includes that 0.5)
 const staffLp = (r, wd) => Math.max(0, wd - presentDays(r) - r.leave);
 // Paysheet report: total deductions = the EPF + ESI + PT columns shown on that sheet
-const paysheetDeductions = (r) => (Number(r.epf) || 0) + (Number(r.esi) || 0) + (Number(r.pt) || 0);
+// Field paysheet: the ADV typed on that sheet is a deduction too (r.advInDeductions is set only on those rows)
+const paysheetDeductions = (r) => (Number(r.epf) || 0) + (Number(r.esi) || 0) + (Number(r.pt) || 0) + (r.advInDeductions ? Number(r.advance) || 0 : 0);
 
 // Sort by Emp ID (numeric when possible), then name
 const byCode = (a, b) =>
@@ -141,11 +143,13 @@ const DIRECTOR_CSV_COLUMNS = [
 ];
 
 // Admin / Field paysheet: same as the Paysheet report but P / LS / LP come from attendance
-const STAFF_PAYSHEET_CSV_COLUMNS = (wd) => PAYSHEET_CSV_COLUMNS(wd).map((c) =>
-  c.header === "P" ? { header: "P", value: (r) => presentDays(r) }
-    : c.header === "L" ? { header: "LS", value: (r) => r.ls ?? r.leave }
-    : c.header === "LP" ? { header: "LP", value: (r) => staffLp(r, wd) }
-    : c);
+// withAdv (Field paysheet only): an ADV column is added before EPF
+const STAFF_PAYSHEET_CSV_COLUMNS = (wd, withAdv) => PAYSHEET_CSV_COLUMNS(wd).flatMap((c) =>
+  c.header === "P" ? [{ header: "P", value: (r) => presentDays(r) }]
+    : c.header === "L" ? [{ header: "LS", value: (r) => r.ls ?? r.leave }]
+    : c.header === "LP" ? [{ header: "LP", value: (r) => staffLp(r, wd) }]
+    : c.header === "EPF" && withAdv ? [{ header: "ADV", value: (r) => r.advance }, c]
+    : [c]);
 
 const PAYSHEET_CSV_COLUMNS = (wd) => [
   { header: "S.No", value: (r) => r.sno },
@@ -215,6 +219,7 @@ export default function Salaries() {
   const isCasuals = report === "casuals" || !!separateGroup; // Giri / Bihar paysheets use exactly the Casuals table
   const isDirectors = report === "directors";
   const isStaffReport = !!STAFF_REPORTS[report]; // Admin / Field paysheet
+  const isField = report === "fieldPaysheet";     // Field paysheet also has the ADV column (double-click to edit)
   const separate = isCasuals || isDirectors; // these two reports have their own tables, no days box
   const shownDays = isActual ? actualDays : workingDays;
   // attMap: `${employeeId}_${date}` -> { status, ot }
@@ -247,7 +252,9 @@ export default function Salaries() {
       .filter((e) => e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean)))
       .map((e) => {
         const args = { employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } };
-        const paysheet = computeRow({ ...args, epfOn: isAbs || isActual || report === "paysheet" ? "payable" : undefined }); // the paysheet figures (Field paysheet keeps its own base)
+        const paysheet = computeRow({ ...args, epfOn: "payable" }); // the paysheet figures: EPF on Salary payable in every report (Admin and Field paysheets included)
+        // Field paysheet: ADV (typed here, saved per month) is taken off the Bank transfer and counted in Total deductions
+        if (isField) return { ...paysheet, advInDeductions: true, bank: r2(paysheet.bank - paysheet.advance), net: r2(paysheet.net - paysheet.advance) };
         if (!isActual) return paysheet;
         const actual = computeRow(args);                            // Actual: days, amounts, OT, Total
         return {
@@ -259,7 +266,7 @@ export default function Salaries() {
       // a person whose Total is 0 (nothing earned, no salary payable, no advance) is not listed in the report
       .filter((r) => !(r.totalEarnings === 0 && !(r.bankGross > 0) && !(Number(r.advance) > 0)))
       .sort(byCode);
-  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, report]);
+  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, isField, report]);
 
   const total = (k) => sumRows(rows, k);
 
@@ -358,7 +365,7 @@ export default function Salaries() {
       : `${isStaffReport || isDirectors ? "Salaries" : "Wages"} ${period}`;
     const columns = isDirectors ? DIRECTOR_CSV_COLUMNS : isCasuals ? CASUAL_CSV_COLUMNS
       : isAbs ? ABS_CSV_COLUMNS(actualDays, workingDays)
-      : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays)
+      : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays, isField)
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
     // every report carries an S.No (Casuals / Directors already number their own rows)
     const data = isDirectors ? directorRows : isCasuals ? casualRows : rows.map((r, i) => ({ ...r, sno: i + 1 }));
@@ -376,7 +383,9 @@ export default function Salaries() {
   // Wages-Combined first Days column: double-click to type your own days; the rounded Days and Amount follow it. Clearing the box goes back to automatic
   const saveExactDays = async (id, n) => {
     if (n !== "" && n > workingDays) return setNotice({ type: "error", text: `Days cannot be more than the working days (${workingDays}).` });
-    try { await saveEntry(month, id, { exactDaysManual: n }); setNotice({ type: "", text: "" }); } catch (e) { fail(e); }
+    // Also drop any older hand-typed Paysheet P (bankDaysManual) and typed Salary payable for this person, otherwise they freeze
+    // the rounded Days / Amount and these no longer follow the Days typed here.
+    try { await saveEntry(month, id, { exactDaysManual: n, bankDaysManual: "", salaryPayable: 0 }); setNotice({ type: "", text: "" }); } catch (e) { fail(e); }
   };
 
   // Paysheet report P (Workers): double-click to type your own days; clearing the box goes back to automatic
@@ -622,8 +631,8 @@ export default function Salaries() {
                 <td className="num"><strong>{inr(r.totalEarnings)}</strong></td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
                 <td className="num"><DaysCell value={r.exactDays ?? 0} manual={r.exactDaysOverridden} onSave={(n) => saveExactDays(r.employeeId, n)} /></td>
-                <td className="num">{inr(r.bankDays ?? 0)}</td>
-                <td className="num">{inr(r.bankGross ?? 0)}</td>
+                <td className="num" style={r.bankDaysOverridden ? { fontWeight: 700 } : undefined} title={r.bankDaysOverridden ? "Days typed by hand in the Paysheet report: it no longer follows the first Days column" : undefined}>{inr(r.bankDays ?? 0)}</td>
+                <td className="num" style={r.payableOverridden ? { fontWeight: 700 } : undefined} title={r.payableOverridden ? "Salary payable was typed by hand earlier: it does not follow the Days. Type the first Days again to reset it" : undefined}>{inr(r.bankGross ?? 0)}</td>
                 <td className="num">{dblCell(r, "advance")}</td>
                 <td className="num">{inr(r.epf)}</td>
                 <td className="num">{dblCell(r, "esi")}</td>
@@ -726,6 +735,7 @@ export default function Salaries() {
               <th>Emp ID</th><th>Name</th>
               <th className="num">P</th><th className="num">{isStaffReport ? "LS" : "L"}</th><th className="num">LP</th>
               <th className="num">Paysheet<br />salary</th><th className="num">Salary payable</th>
+              {isField && <th className="num">ADV</th>}
               <th className="num">EPF</th><th className="num">ESI</th><th className="num">PT</th>
               <th className="num">Total<br />deductions</th>
               <th className="num">Bank transfer</th>
@@ -740,6 +750,7 @@ export default function Salaries() {
                 <td className="num">{isStaffReport ? staffLp(r, workingDays) : paysheetLp(r, workingDays)}</td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
                 <td className="num">{inr(r.bankGross)}</td>
+                {isField && <td className="num">{dblCell(r, "advance")}</td>}
                 <td className="num">{inr(r.epf)}</td>
                 <td className="num">{dblCell(r, "esi")}</td>
                 <td className="num">{inr(r.pt)}</td>
@@ -747,7 +758,7 @@ export default function Salaries() {
                 <td className="num"><strong>{inr(r.bank ?? r.net)}</strong></td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={11} className="empty">No employees to show for this month yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={isField ? 12 : 11} className="empty">No employees to show for this month yet.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
@@ -756,6 +767,7 @@ export default function Salaries() {
                 <td colSpan={3}></td>
                 <td className="num">{inr(total("paysheetSalary"))}</td>
                 <td className="num">{inr(total("bankGross"))}</td>
+                {isField && <td className="num">{inr(total("advance"))}</td>}
                 <td className="num">{inr(total("epf"))}</td>
                 <td className="num">{inr(total("esi"))}</td>
                 <td className="num">{inr(total("pt"))}</td>

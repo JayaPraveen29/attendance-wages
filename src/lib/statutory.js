@@ -98,7 +98,7 @@ const manualDays = (entry, key) => (entry && entry[key] !== undefined && entry[k
 export function buildEpf(calcs, month, entries = {}) {
   const cap = epfCapFor(month);
   const rows = calcs
-    .filter(({ employee: e }) => e.epf === true)
+    .filter(({ calc, employee: e }) => e.epf === true && !calc.pastAge)   // 58 years completed: not on the EPF statement
     .map(({ calc, employee: e, lpDays, paidDays }) => {
       const salary = paidDays > 0 ? calc.paysheetSalary || 0 : 0;
       const epfSalary = Math.min(calc.bankGross || 0, cap);   // EPF Salary = Salary payable, capped at the wage ceiling
@@ -122,7 +122,7 @@ export function buildEpf(calcs, month, entries = {}) {
 // ---- ESI ----
 export function buildEsi(calcs, entries = {}) {
   const rows = calcs
-    .filter(({ calc, employee: e }) => e.esi === true && calc.paysheetSalary <= ESI_PAYSHEET_LIMIT)
+    .filter(({ calc, employee: e }) => e.esi === true && !calc.pastAge && calc.paysheetSalary <= ESI_PAYSHEET_LIMIT)
     .map(({ calc, employee: e, paidDays }) => {
       const typed = manualDays(entries[e.id], "esiDays");
       return { id: e.id, code: e.code, name: e.name, esiNo: e.esiNo || "", salary: calc.bankGross || 0, esi: calc.esi || 0, days: typed ?? paidDays, daysManual: typed !== null };

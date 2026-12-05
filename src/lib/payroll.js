@@ -60,6 +60,19 @@ export const ptForSalary = (gross) => PT_SLABS.find((s) => gross <= s.upTo).pt;
 
 // ---------------- maths ----------------
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+// EPF and ESI stop once the employee has completed this many years. Age is counted on the 1st day of the payroll month
+// (58th birthday on 10 Dec -> still deducted in Dec, removed from Jan). Needs the date of birth on the employee; no DOB = no change.
+export const EPF_ESI_MAX_AGE = 58;
+export function pastEpfEsiAge(employee, month) {
+  const dob = String(employee?.dob || "");
+  const [y, m, d] = dob.split("-").map(Number);
+  const [py, pm] = String(month || "").split("-").map(Number);
+  if (!y || !m || !d || !py || !pm) return false;
+  let age = py - y;
+  if (pm < m || (pm === m && 1 < d)) age -= 1;               // birthday not reached by the 1st of the payroll month
+  return age >= EPF_ESI_MAX_AGE;
+}
+
 const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? 0 : Number(v));
 
 // payDays = the "Days in month" box of the Actual report: the divisor for salary and OT (defaults to 30).
@@ -122,7 +135,8 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
   const pt = ptOverridden ? r2(num(e.pt)) : employee.ptApplicable === true && bankGross > 0 ? ptForSalary(paysheetSalary) : 0;
   // ESI is worked out on Salary payable (= Bank gross); EPF on the Paysheet salary (capped at 25,000)
   // EPF only when "EPF applicable" is ticked on the employee; the salary limit alone no longer switches it on
-  const epfApplies = employee.epf === true;
+  const tooOld = pastEpfEsiAge(employee, month);              // 58 years completed: no EPF, no ESI (even if typed by hand)
+  const epfApplies = employee.epf === true && !tooOld;
   // EPF base: Admin Staff -> Salary payable (Bank gross); everyone else -> Paysheet salary. Capped at the wage ceiling (25,000 from Sep 2026).
   const epfBase = employee.category === "Admin Staff" ? bankGross
     : epfOn === "total" ? totalEarnings
@@ -131,8 +145,8 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
   // EPF / ESI can be typed over by hand (double-click the cell); empty = automatic. Same idea as the PT override.
   const epfOverridden = e.epf !== "" && e.epf != null;
   const esiOverridden = e.esi !== "" && e.esi != null;
-  const epf = epfOverridden ? r2(num(e.epf)) : epfApplies ? Math.round(Math.min(epfBase, epfCapFor(month)) * EPF_RATE) : 0;
-  const esi = esiOverridden ? r2(num(e.esi)) : employee.esi === true && paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.ceil(r2(bankGross * ESI_RATE)) : 0; // any fraction rounds UP (74.1 -> 75); r2 first so 75.00000000000001 does not become 76
+  const epf = tooOld ? 0 : epfOverridden ? r2(num(e.epf)) : epfApplies ? Math.round(Math.min(epfBase, epfCapFor(month)) * EPF_RATE) : 0;
+  const esi = tooOld ? 0 : esiOverridden ? r2(num(e.esi)) : employee.esi === true && paysheetSalary <= ESI_PAYSHEET_LIMIT ? Math.ceil(r2(bankGross * ESI_RATE)) : 0; // any fraction rounds UP (74.1 -> 75); r2 first so 75.00000000000001 does not become 76
   const bank = r2(bankGross - pt - epf - esi);                // Bank = Bank gross - PT - EPF - ESI
   const cash = roundTo10(totalEarnings - bankGross - advance); // Cash = Total - Bank gross - Adv, nearest 10 (EPF / ESI already come off the bank amount)
 
@@ -146,7 +160,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     bankName: employee.bankName || "",
     accountNumber: employee.accountNumber || "",
     ifsc: employee.ifsc || "",
-    gross, paysheetSalary,
+    gross, paysheetSalary, pastAge: tooOld,
     present: c.Present, halfDay: c["Half day"], hdLeave, leave: l, ls: lsShown, absent: c.Absent, lp,
     paidDays, earned, otHours, otAmt, hra, epf, esi, pt, ptOverridden, epfOverridden, esiOverridden, advance,
     totalEarnings, totalDeductions,

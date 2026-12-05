@@ -8,7 +8,7 @@ const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? 0 : Number(v));
 const roundTo10 = (n) => Math.round(n / 10) * 10;
 
 // -> { daysLabel, earnings: [{label, amount}], deductions: [{label, amount}], gross, totalDeductions, net }
-export function buildPayslip({ employee: e, counts, otHours, entry, workingDays, actualDays, snapshotRow }) {
+export function buildPayslip({ employee: e, counts, otHours, entry, workingDays, actualDays, snapshotRow, month }) {
   const c = counts || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };
 
   if (e.category === "Directors") {
@@ -47,9 +47,9 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
 
   // Workers and every other category
   const r = snapshotRow || computeRow({
-    employee: e, counts: c, workingDays, payDays: actualDays,
+    employee: e, month, counts: c, workingDays, payDays: actualDays,
     entry: { ...(entry || {}), otHours: num(otHours) },
-    epfOn: e.category === "Workers" ? "payable" : undefined, // EPF the same way as the Paysheet report
+    epfOn: "payable", // EPF on Salary payable, the same way as every Salaries report and the EPF statement
   });
   const earnings = [
     { label: `Salary (${r.paidDays} days)`, amount: r.earned },

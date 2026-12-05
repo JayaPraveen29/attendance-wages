@@ -83,7 +83,7 @@ export default function Payslip() {
       employee: emp, counts, otHours, entry: entries[emp.id],
       workingDays: payroll?.paysheetDays ?? DEFAULT_WORKING_DAYS,
       actualDays: payroll?.actualDays ?? daysInMonth(month),
-      snapshotRow,
+      snapshotRow, month,
     });
   }, [emp, attMap, entries, payroll, month]);
 

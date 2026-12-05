@@ -85,9 +85,8 @@ export default function ManageEmployees() {
   // ---- tick boxes + the action bar above the table ----
   const selected = rows.filter((e) => selectedIds.includes(e.id)); // only rows that are still visible
   const one = selected.length === 1 ? selected[0] : null;
-  const allTicked = rows.length > 0 && selected.length === rows.length;
-  const toggle = (id) => setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-  const toggleAll = () => setSelectedIds(allTicked ? [] : rows.map((e) => e.id));
+  // Only one row can be ticked: the latest tick replaces the older one (ticking the same row again clears it)
+  const toggle = (id) => setSelectedIds((ids) => (ids.includes(id) ? [] : [id]));
   const anyActive = selected.some((e) => e.active);
 
   const toggleActive = () => {
@@ -170,7 +169,7 @@ export default function ManageEmployees() {
         <table className="data">
           <thead>
             <tr>
-              <th style={{ width: 36 }}><input type="checkbox" checked={allTicked} onChange={toggleAll} aria-label="Select all" /></th>
+              <th style={{ width: 36 }}></th>
               <th>Employee ID</th><th>Name</th><th>Group</th><th>Unit</th><th>Category</th><th>Designation</th><th>Phone</th><th>Email</th>
               <th className="num">Salary ₹</th><th className="num">Paysheet ₹</th><th className="num">PT ₹</th><th>EPF</th><th>ESI</th><th>OT</th><th>Status</th>
             </tr>
