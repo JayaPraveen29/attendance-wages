@@ -355,12 +355,12 @@ export default function Salaries() {
     const name = isAbs ? "wages-abs" : isDirectors ? "directors-paysheet" : isCasuals ? (separateGroup ? `${separateGroup.toLowerCase()}-paysheet` : "casuals-paysheet") : STAFF_REPORTS[report] ? STAFF_REPORTS[report].file : report === "actual" ? "salaries" : "paysheet";
     const title = isAbs ? "WAGES-ABS" : isDirectors ? "Directors paysheet" : isCasuals ? (separateGroup ? `${separateGroup} paysheet` : "Casuals paysheet") : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : report === "actual" ? "Actual salary report" : "Paysheet salary report";
     // Heading lines in the PDF / Excel:
-    //   Actual / Paysheet salary report -> one line: "Actual Wages for the month of November 2026" / "Paysheet Wages for ..."
+    //   Actual / Paysheet salary report -> one line: "Actual Wages for the month of November 2026" / "Wages for the month of ..."
     //   other reports -> the report title, then "Wages for the month of ..." (Admin, Field, Directors: "Salaries for the month of ...")
     const isPlainPaysheet = report === "paysheet";
     const period = `for the month of ${monthLabel(month)}`;
     const monthText = report === "actual" ? `Actual Wages ${period}`
-      : isPlainPaysheet ? `Paysheet Wages ${period}`
+      : isPlainPaysheet ? `Wages ${period}`
       : isAbs ? `Workers wages ${period}`
       : `${isStaffReport || isDirectors ? "Salaries" : "Wages"} ${period}`;
     const columns = isDirectors ? DIRECTOR_CSV_COLUMNS : isCasuals ? CASUAL_CSV_COLUMNS
