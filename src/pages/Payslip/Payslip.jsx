@@ -144,8 +144,8 @@ export default function Payslip() {
             </thead>
             <tbody>
               <tr><td>Basic Salary</td><td className="amt">{inr(L.basic, true)}</td><td>Profession Tax</td><td className="amt">{inr(L.pt)}</td></tr>
-              <tr><td>Incentive Pay</td><td className="amt">{inr(L.incentive)}</td><td>E S I</td><td className="amt">{inr(L.esi)}</td></tr>
-              <tr><td>Other Allowances</td><td className="amt">{inr(L.other)}</td><td>E P F</td><td className="amt">{inr(L.epf)}</td></tr>
+              <tr><td>Incentive Pay</td><td className="amt">-</td><td>E S I</td><td className="amt">{inr(L.esi)}</td></tr>
+              <tr><td>Other Allowances</td><td className="amt">-</td><td>E P F</td><td className="amt">{inr(L.epf)}</td></tr>
               <tr><td>&nbsp;</td><td></td><td>TDS</td><td className="amt">{inr(L.tds)}</td></tr>
               <tr><td>&nbsp;</td><td></td><td>{isDirector ? "Others" : co.lastDeduction}</td><td className="amt">{inr(lastDed)}</td></tr>
               <tr className="ps-total"><td className="ctr">Total Earnings</td><td className="amt">{inr(slip.gross, true)}</td><td className="ctr">Total Deductions</td><td className="amt">{inr(slip.totalDeductions, true)}</td></tr>

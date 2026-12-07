@@ -311,7 +311,7 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
         <label className="field">Account number<input value={f.accountNumber} onChange={set("accountNumber")} inputMode="numeric" /></label>
         <label className="field">IFSC<input value={f.ifsc} onChange={set("ifsc")} /></label>
         <label className="field">EPF - UAN No.<input value={f.uan || ""} onChange={(e) => setF({ ...f, uan: e.target.value.replace(/\D/g, "").slice(0, 12) })} inputMode="numeric" maxLength={12} /></label>
-        <label className="field">ESI A/c No.<input value={f.esiNo || ""} onChange={(e) => setF({ ...f, esiNo: e.target.value.replace(/\D/g, "").slice(0, 17) })} inputMode="numeric" /></label>
+        <label className="field">ESI Insu No.<input value={f.esiNo || ""} onChange={(e) => setF({ ...f, esiNo: e.target.value.replace(/\D/g, "").slice(0, 17) })} inputMode="numeric" /></label>
       </div>
 
       <div className="form-checks">
