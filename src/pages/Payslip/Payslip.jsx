@@ -25,7 +25,7 @@ const COMPANIES = {
     cls: "st",
     name: "Standard Industrial Engineering Company",
     address: ["Unit-2, RS No.: 311/1, NH-30", "Krishnaraopalem – 521 226", "A Konduru Mandal, NTR Dist., Andhra Pradesh"],
-    unit1Address: ["32-9-6A, Madhu Gardens,", "Mohalrajpuram, Vijayawada – 520 010"],
+    unit1Address: ["32-9-6A, MadhuGardens,", "Mohalrajpuram, Vijayawada – 520 010"],
     lastDeduction: "Others",
   },
 };

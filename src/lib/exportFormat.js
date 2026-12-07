@@ -27,7 +27,7 @@ export const COMPANY_HEADINGS = {
     name: "Standard Industrial Engineering Company",
     line1: "RS No.: 311/1, NH-30",
     address: ["Krishnaraopalem – 521 226", "A Konduru Mandal, NTR Dist., Andhra Pradesh"],
-    unit1: ["32-9-6A, Madhu Gardens,", "Mohalrajpuram, Vijayawada – 520 010"],
+    unit1: ["32-9-6A, MadhuGardens,", "Mohalrajpuram, Vijayawada – 520 010"],
   },
 };
 const unitPrefix = (unit) => {
