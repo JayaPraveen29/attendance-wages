@@ -64,12 +64,14 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
     { label: "Advance", amount: r.advance },
   ];
   const totalDeductions = deductions.reduce((t, d) => t + num(d.amount), 0);
+  // Workers: Total Earnings = Basic Salary (Salary payable) shown above; everyone else keeps the paysheet Total
+  const grossShown = e.category === "Workers" ? (r.bankGross ?? r.earned) : r.totalEarnings;
   return {
     daysLabel: `${r.paidDays} days`,
     // the fixed lines of the printed payslip form
     lines: { basic: e.category === "Workers" ? (r.bankGross ?? r.earned) : r.earned, incentive: r.otAmt, other: rounding, // Workers: Basic Salary = Salary payable of the wages paysheet; Incentive / Other are shown as "-" on the form until they are sorted out
             pt: r.pt, esi: r.esi, epf: r.epf, tds: 0, advance: r.advance },
     earnings, deductions,
-    gross: r.totalEarnings, totalDeductions, net: r.totalEarnings - totalDeductions,
+    gross: grossShown, totalDeductions, net: grossShown - totalDeductions,
   };
 }
