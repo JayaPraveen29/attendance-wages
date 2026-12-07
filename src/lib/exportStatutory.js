@@ -29,7 +29,8 @@ export async function exportStatutoryXlsx(spec, filename) {
   });
   ws.addRow([]);
   const head = ws.addRow(spec.columns.map((c) => c.header));
-  head.font = { bold: true };
+  head.font = { bold: true, size: 10 };
+  head.height = 30;                                  // two-line headings
   head.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
   head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEEA" } }; });
   spec.rows.forEach((r) => ws.addRow(spec.columns.map((c) => c.value(r))));
@@ -37,8 +38,8 @@ export async function exportStatutoryXlsx(spec, filename) {
   ws.addRow([]);
   spec.blocks.forEach((b) => { const r = ws.addRow(b.cells); if (b.bold) r.font = { bold: true }; });
   spec.columns.forEach((c, i) => {
-    const longest = Math.max(c.header.length, ...spec.rows.map((r) => String(c.value(r) ?? "").length), 8);
-    ws.getColumn(i + 1).width = Math.min(40, longest + 3);
+    const longest = Math.max(...c.header.split("\n").map((h) => h.length), ...spec.rows.map((r) => String(c.value(r) ?? "").length), 6);
+    ws.getColumn(i + 1).width = Math.min(34, longest + 2);   // compact columns
   });
   const buf = await wb.xlsx.writeBuffer();
   saveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
@@ -67,7 +68,7 @@ export async function exportStatutoryPdf(spec, filename) {
     showFoot: "lastPage",
     theme: "plain",
     margin: { left, right, bottom: 10 },
-    styles: { font: "helvetica", fontSize: 8, cellPadding: 1, textColor: [0, 0, 0] },
+    styles: { font: "helvetica", fontSize: 7, cellPadding: 0.7, textColor: [0, 0, 0] },
     headStyles: { fontStyle: "bold", halign: "center", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
     footStyles: { fontStyle: "bold", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
     columnStyles: Object.fromEntries(spec.columns.map((c, i) => [i, { halign: c.align === "left" ? "left" : "right" }])),
@@ -83,7 +84,7 @@ export async function exportStatutoryPdf(spec, filename) {
     body: spec.blocks.map((b) => b.cells.map(show)),
     theme: "plain",
     margin: { left, right, bottom: 10 },
-    styles: { font: "helvetica", fontSize: 8, cellPadding: 1, textColor: [0, 0, 0], overflow: "visible" },
+    styles: { font: "helvetica", fontSize: 7, cellPadding: 0.7, textColor: [0, 0, 0], overflow: "visible" },
     columnStyles: Object.fromEntries(widths.map((w, i) => [i, { cellWidth: w, halign: i < 2 ? "left" : "right" }])),
     didParseCell: (d) => { if (spec.blocks[d.row.index]?.bold) d.cell.styles.fontStyle = "bold"; },
   });

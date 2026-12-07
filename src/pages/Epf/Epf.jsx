@@ -30,13 +30,13 @@ export default function Epf() {
   const a = accounts;
   const columns = [
     { header: "S.No", value: (r) => r.sno, align: "left" },
-    { header: "Name of Employee", value: (r) => r.name, align: "left" },
-    { header: "UAN No", value: (r) => r.uan, align: "left" },
-    { header: "Salary payable", value: (r) => r.payable },
-    { header: "EPF Salary", value: (r) => r.epfSalary },
-    { header: "EPF @ 12%", value: (r) => r.epf12 },
-    { header: "EPS @ 8.33%", value: (r) => r.fpf833 },
-    { header: "FPF @ 3.67%", value: (r) => r.fpf367 },
+    { header: "Name of\nEmployee", value: (r) => r.name, align: "left" },
+    { header: "UAN\nNo", value: (r) => r.uan, align: "left" },
+    { header: "Salary\npayable", value: (r) => r.payable },
+    { header: "EPF\nSalary", value: (r) => r.epfSalary },
+    { header: "EPF\n@ 12%", value: (r) => r.epf12 },
+    { header: "EPS\n@ 8.33%", value: (r) => r.fpf833 },
+    { header: "FPF\n@ 3.67%", value: (r) => r.fpf367 },
     { header: "DAYS", value: (r) => r.days },
   ];
   const totalsRow = ["", "", "", totals.payable, totals.epfSalary, totals.epf12, totals.fpf833, totals.fpf367, ""];
