@@ -28,11 +28,11 @@ export default function ProfessionalTax() {
 
   const columns = [
     { header: "S No.", value: (r) => r.sno, align: "left" },
-    { header: "Name of Employee", value: (r) => r.name, align: "left" },
-    { header: "Paysheet Salary", value: (r) => r.salary },
+    { header: "Name of\nEmployee", value: (r) => r.name, align: "left" },
+    { header: "Paysheet\nSalary", value: (r) => r.salary },
     { header: "PT", value: (r) => r.pt },
   ];
-  const spec = { headLines, columns, rows, totals: ["", "", totals.salary, totals.pt], blocks: [] };
+  const spec = { headLines, columns, rows, totals: ["", "", totals.salary, totals.pt], blocks: [], pdfWidths: [12, 62, 28, 20] }; // compact PDF table (mm per column)
   const run = (fn, ext) => async () => { try { await fn(spec, `professional-tax-${month}.${ext}`); } catch (e) { setError(e.message); } };
 
   return (
