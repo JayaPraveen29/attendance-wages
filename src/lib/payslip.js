@@ -67,7 +67,7 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
   return {
     daysLabel: `${r.paidDays} days`,
     // the fixed lines of the printed payslip form
-    lines: { basic: r.bankGross ?? r.earned, incentive: r.otAmt, other: rounding, // Basic Salary = Salary payable of the wages paysheet (Bank gross); Incentive / Other are shown as "-" on the form until they are sorted out
+    lines: { basic: e.category === "Workers" ? (r.bankGross ?? r.earned) : r.earned, incentive: r.otAmt, other: rounding, // Workers: Basic Salary = Salary payable of the wages paysheet; Incentive / Other are shown as "-" on the form until they are sorted out
             pt: r.pt, esi: r.esi, epf: r.epf, tds: 0, advance: r.advance },
     earnings, deductions,
     gross: r.totalEarnings, totalDeductions, net: r.totalEarnings - totalDeductions,
