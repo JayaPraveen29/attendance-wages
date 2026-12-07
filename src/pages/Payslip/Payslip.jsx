@@ -18,7 +18,7 @@ const COMPANIES = {
     cls: "siec",
     name: "SIEC India Private Limited",
     address: ["Unit-2, RS No.: 512-513, NH-30", "A Konduru – 521 226, A Konduru Mandal", "NTR Dist., Andhra Pradesh"],
-    unit1Address: ["32-9-7, Madhu Gardens,", "Mohalrajpuram, Vijayawada – 520 010"],
+    unit1Address: ["32-9-7, MadhuGardens,", "Mogalrajpuram, Vijayawada – 520 010"],
     lastDeduction: "Advance",
   },
   ST: {

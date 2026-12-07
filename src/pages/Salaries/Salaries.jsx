@@ -362,14 +362,16 @@ export default function Salaries() {
     const monthText = report === "actual" ? `Actual Wages ${period}`
       : isPlainPaysheet ? `Wages ${period}`
       : isAbs ? `Workers wages ${period}`
-      : `${isStaffReport || isDirectors ? "Salaries" : "Wages"} ${period}`;
+      : isDirectors ? `Remuneration ${period}`
+      : `${isStaffReport ? "Salaries" : "Wages"} ${period}`;
     const columns = isDirectors ? DIRECTOR_CSV_COLUMNS : isCasuals ? CASUAL_CSV_COLUMNS
       : isAbs ? ABS_CSV_COLUMNS(actualDays, workingDays)
       : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays, isField)
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
     // every report carries an S.No (Casuals / Directors already number their own rows)
     const data = isDirectors ? directorRows : isCasuals ? casualRows : rows.map((r, i) => ({ ...r, sno: i + 1 }));
-    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, monthText, group: separateGroup || filters.group || "All", unit: separateGroup ? "All" : filters.unit || "All", columns, rows: data } };
+    // Admin / Field / Directors: no report-name heading
+    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs || isStaffReport || isDirectors ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, monthText, group: separateGroup || filters.group || "All", unit: separateGroup ? "All" : filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
     const { name, opts } = exportInfo();

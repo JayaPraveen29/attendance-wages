@@ -21,7 +21,7 @@ export const COMPANY_HEADINGS = {
     line1: "RS No.: 512-513, NH-30",
     address: ["A Konduru – 521 226, A Konduru Mandal", "NTR Dist., Andhra Pradesh"],
     // Unit 1 is at a different address (Vijayawada); Unit 2 / no unit keeps the address above
-    unit1: ["32-9-7, Madhu Gardens,", "Mohalrajpuram, Vijayawada – 520 010"],
+    unit1: ["32-9-7, MadhuGardens,", "Mogalrajpuram, Vijayawada – 520 010"],
   },
   ST: {
     name: "Standard Industrial Engineering Company",

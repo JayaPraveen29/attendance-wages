@@ -30,10 +30,10 @@ export default function Esi() {
 
   const columns = [
     { header: "S No.", value: (r) => r.sno, align: "left" },
-    { header: "Name of Employee", value: (r) => r.name, align: "left" },
+    { header: "Name of\nEmployee", value: (r) => r.name, align: "left" },
     { header: "A/c No.", value: (r) => r.esiNo, align: "left" },
     { header: "Salary", value: (r) => r.salary },
-    { header: "ESI @ 0.75%", value: (r) => r.esi },
+    { header: "ESI\n@ 0.75%", value: (r) => r.esi },
     { header: "Days", value: (r) => r.days },
   ];
   const totalsRow = ["", "", "", totals.salary, totals.esi, ""];
@@ -41,7 +41,7 @@ export default function Esi() {
     { cells: ["", "", "Company Contribution", "3.25%", company, ""] },
     { cells: ["", "", "", "Total", grand, ""], bold: true },
   ];
-  const spec = { headLines, columns, rows, totals: totalsRow, blocks };
+  const spec = { headLines, columns, rows, totals: totalsRow, blocks, pdfWidths: [11, 50, 30, 22, 22, 15] }; // compact PDF table (mm per column)
   const saveDays = (id, n) => saveEntry(month, id, { esiDays: n }).catch((e) => setError(e.message));
   const run = (fn, ext) => async () => { try { await fn(spec, `esi-${month}.${ext}`); } catch (e) { setError(e.message); } };
 

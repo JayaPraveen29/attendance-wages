@@ -51,14 +51,17 @@ export async function exportStatutoryPdf(spec, filename) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const left = 15, right = 10;                      // wide left margin for the file holes
+  // spec.pdfWidths (mm per column): a compact table of exactly that width, centred on the page. Without it the table fills the page as before.
+  const fixedW = spec.pdfWidths ? spec.pdfWidths.reduce((a, b) => a + b, 0) : 0;
+  const left = fixedW ? (pageW - fixedW) / 2 : 15, right = fixedW ? left : 10;   // wide left margin for the file holes
   const cx = (left + pageW - right) / 2;
+  const compact = !!fixedW;
   let y = 14;
   spec.headLines.forEach((line, i) => {
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(i === 0 ? 14 : 11);
+    doc.setFontSize(compact ? (i === 0 ? 12 : 9) : (i === 0 ? 14 : 11));
     doc.text(String(line), cx, y, { align: "center" });
-    y += i === 0 ? 6 : 5;
+    y += compact ? (i === 0 ? 5 : 4) : (i === 0 ? 6 : 5);
   });
   autoTable(doc, {
     startY: y + 1,
@@ -68,12 +71,13 @@ export async function exportStatutoryPdf(spec, filename) {
     showFoot: "lastPage",
     theme: "plain",
     margin: { left, right, bottom: 10 },
-    styles: { font: "helvetica", fontSize: 7, cellPadding: 0.7, textColor: [0, 0, 0] },
-    headStyles: { fontStyle: "bold", halign: "center", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
+    styles: { font: "helvetica", fontSize: 7, cellPadding: compact ? 0.5 : 0.7, textColor: [0, 0, 0] },
+    headStyles: { fontStyle: "bold", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
     footStyles: { fontStyle: "bold", lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: [0, 0, 0] },
-    columnStyles: Object.fromEntries(spec.columns.map((c, i) => [i, { halign: c.align === "left" ? "left" : "right" }])),
+    tableWidth: fixedW || "auto",
+    columnStyles: Object.fromEntries(spec.columns.map((c, i) => [i, { halign: c.align === "left" ? "left" : "right", ...(fixedW ? { cellWidth: spec.pdfWidths[i] } : {}) }])),
     didParseCell: (d) => {
-      if (d.section === "head") d.cell.styles.halign = "center";   // heading row: text centred
+      if (d.section === "head") d.cell.styles.halign = spec.columns[d.column.index].align === "left" ? "left" : "right";   // heading sits over its values (text left, numbers right)
       else if (d.section === "foot" && spec.columns[d.column.index].align !== "left") d.cell.styles.halign = "right";
     },
   });
@@ -84,7 +88,7 @@ export async function exportStatutoryPdf(spec, filename) {
     body: spec.blocks.map((b) => b.cells.map(show)),
     theme: "plain",
     margin: { left, right, bottom: 10 },
-    styles: { font: "helvetica", fontSize: 7, cellPadding: 0.7, textColor: [0, 0, 0], overflow: "visible" },
+    styles: { font: "helvetica", fontSize: 7, cellPadding: compact ? 0.5 : 0.7, textColor: [0, 0, 0], overflow: "visible" },
     columnStyles: Object.fromEntries(widths.map((w, i) => [i, { cellWidth: w, halign: i < 2 ? "left" : "right" }])),
     didParseCell: (d) => { if (spec.blocks[d.row.index]?.bold) d.cell.styles.fontStyle = "bold"; },
   });
