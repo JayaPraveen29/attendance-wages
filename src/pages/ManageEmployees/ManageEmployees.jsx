@@ -153,7 +153,12 @@ export default function ManageEmployees() {
       </div>
 
       {/* actions for the ticked rows; blanked out until a row is ticked */}
-      <div className="toolbar" style={{ marginBottom: 10 }}>
+      {/* stays fixed at the top of the screen while the list is scrolled, so View / Edit / Deactivate / Delete are always in reach */}
+      <style>{`
+        .emp-actions { position: sticky; top: 0; z-index: 50; background: var(--bg); padding: 10px 0; margin-bottom: 10px; border-bottom: 1px solid var(--border); align-items: center; }
+        @media (max-width: 720px) { .emp-actions { top: 64px; } }   /* below the mobile header */
+      `}</style>
+      <div className="toolbar emp-actions">
         <button className="btn small" disabled={!one} onClick={() => setViewing(one)}>View</button>
         <button className="btn small secondary" disabled={!one} onClick={() => setEditing(one)}>Edit</button>
         <button className="btn small secondary" disabled={!selected.length} onClick={toggleActive}>

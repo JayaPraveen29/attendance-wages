@@ -130,7 +130,7 @@ export default function Payslip() {
                   <div className="ps-gap">Employee ID&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: <strong>{emp.code}</strong></div>
                 </td>
                 <td className="ps-emp">
-                  <div>Designation: <strong>{emp.designation || ""}</strong></div>
+                  <div>Salary: <strong>{inr(slip.paysheetSalary, true)}</strong></div>
                   <div className="ps-gap">Pay Period : <strong>{monthLabel(month)}</strong></div>
                 </td>
               </tr>

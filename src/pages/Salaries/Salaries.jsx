@@ -81,7 +81,7 @@ const ABS_CSV_COLUMNS = (days, wd) => [
   { header: "OT AMT", value: (r) => r.otAmt },
   { header: "Total", value: (r) => r.totalEarnings },
   { header: "Paysheet salary", value: (r) => r.paysheetSalary },
-  { header: "Days (exact)", value: (r) => r.exactDays ?? 0 },
+  // the first "Days" (exact) column is left out of the PDF and Excel; it stays on the website only (shown there as "Days")
   { header: "Days", value: (r) => r.bankDays ?? 0 },
   { header: "Amount", value: (r) => r.bankGross ?? 0 },
   { header: "ADV", value: (r) => r.advance },
@@ -131,6 +131,13 @@ const CASUAL_CSV_COLUMNS = [
   { header: "OT Amt", value: (r) => r.otAmt },
   { header: "Total", value: (r) => r.total },
 ];
+
+// Himagiri: a fixed last line of the Giri paysheet only (no Rate / Days / OT, just a Total).
+//   Himagiri = (total of the Days column of all Giri people) / 30 x 1000, rounded to the rupee
+// Giri paysheet PDF: column widths in mm (the table is no longer stretched over the full page width)
+const GIRI_PDF_WIDTHS = { "S.No": 12, Name: 38, Rate: 19, Days: 15, OT: 15, "D.Amt": 19, "OT Amt": 18, Total: 20 };
+const HIMAGIRI_NAME = "Himagiri";
+const HIMAGIRI_PER_DAY = 1000;
 
 // Directors paysheet: S.No, Name, Income, TDS, Others
 const DIRECTOR_CSV_COLUMNS = [
@@ -296,7 +303,15 @@ export default function Salaries() {
       .filter((r) => r.total !== 0)                               // nothing earned -> not listed
       .map((r, i) => ({ ...r, sno: i + 1 }))
   ), [employees, separateGroup, counts, otByEmp, entries, drafts]);
-  const casualTotal = (k) => sumRows(casualRows, k);
+  // Giri paysheet only: the fixed Himagiri line after the last employee (Total column only)
+  const himagiriRow = useMemo(() => {
+    if (separateGroup !== "Giri") return null;
+    const totalDays = casualRows.reduce((t, r) => t + (Number(r.days) || 0), 0);   // the Days column total (152 in the sheet)
+    const amount = Math.round((totalDays / PAY_DIVISOR) * HIMAGIRI_PER_DAY);
+    return { employeeId: "himagiri", sno: casualRows.length + 1, name: HIMAGIRI_NAME, rate: "", days: "", ot: "", dAmt: "", otAmt: "", total: amount };
+  }, [separateGroup, casualRows]);
+  const casualShown = useMemo(() => (himagiriRow ? [...casualRows, himagiriRow] : casualRows), [casualRows, himagiriRow]);
+  const casualTotal = (k) => sumRows(casualShown, k);
 
   // ---- Directors paysheet ---- (no attendance, no OT)
   //   Income = the salary entered on the employee      TDS, Others = typed here (double-click), saved per month (deductions)
@@ -355,23 +370,23 @@ export default function Salaries() {
     const name = isAbs ? "wages-abs" : isDirectors ? "directors-paysheet" : isCasuals ? (separateGroup ? `${separateGroup.toLowerCase()}-paysheet` : "casuals-paysheet") : STAFF_REPORTS[report] ? STAFF_REPORTS[report].file : report === "actual" ? "salaries" : "paysheet";
     const title = isAbs ? "WAGES-ABS" : isDirectors ? "Directors paysheet" : isCasuals ? (separateGroup ? `${separateGroup} paysheet` : "Casuals paysheet") : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : report === "actual" ? "Actual salary report" : "Paysheet salary report";
     // Heading lines in the PDF / Excel:
-    //   Actual / Paysheet salary report -> one line: "Actual Wages for the month of November 2026" / "Wages for the month of ..."
+    //   Actual / Paysheet salary report -> one line: "Wages for the month of ..."
     //   other reports -> the report title, then "Wages for the month of ..." (Admin, Field, Directors: "Salaries for the month of ...")
     const isPlainPaysheet = report === "paysheet";
     const period = `for the month of ${monthLabel(month)}`;
-    const monthText = report === "actual" ? `Actual Wages ${period}`
+    const monthText = report === "actual" ? `Wages ${period}`
       : isPlainPaysheet ? `Wages ${period}`
       : isAbs ? `Workers wages ${period}`
-      : isDirectors ? `Remuneration ${period}`
+      : isDirectors ? `Remunerations ${period}`
       : `${isStaffReport ? "Salaries" : "Wages"} ${period}`;
     const columns = isDirectors ? DIRECTOR_CSV_COLUMNS : isCasuals ? CASUAL_CSV_COLUMNS
       : isAbs ? ABS_CSV_COLUMNS(actualDays, workingDays)
       : isStaffReport ? STAFF_PAYSHEET_CSV_COLUMNS(workingDays, isField)
       : report === "actual" ? CSV_COLUMNS(actualDays) : PAYSHEET_CSV_COLUMNS(workingDays);
     // every report carries an S.No (Casuals / Directors already number their own rows)
-    const data = isDirectors ? directorRows : isCasuals ? casualRows : rows.map((r, i) => ({ ...r, sno: i + 1 }));
+    const data = isDirectors ? directorRows : isCasuals ? casualShown : rows.map((r, i) => ({ ...r, sno: i + 1 }));
     // Admin / Field / Directors: no report-name heading
-    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs || isStaffReport || isDirectors ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, monthText, group: separateGroup || filters.group || "All", unit: separateGroup ? "All" : filters.unit || "All", columns, rows: data } };
+    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs || isStaffReport || isDirectors ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, columnWidths: separateGroup === "Giri" ? GIRI_PDF_WIDTHS : undefined, monthText, group: separateGroup || filters.group || "All", unit: separateGroup ? "All" : filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
     const { name, opts } = exportInfo();
@@ -503,8 +518,8 @@ export default function Salaries() {
           </label>
         )}
         {!separate && <button className="btn" onClick={saveDays} disabled={wdDraft === null && adDraft === null}>Save</button>}
-        <button className="btn secondary" onClick={downloadPdf} disabled={!(isDirectors ? directorRows : isCasuals ? casualRows : rows).length}>Download PDF</button>
-        <button className="btn secondary" onClick={exportExcel} disabled={!(isDirectors ? directorRows : isCasuals ? casualRows : rows).length}>Export Excel</button>
+        <button className="btn secondary" onClick={downloadPdf} disabled={!(isDirectors ? directorRows : isCasuals ? casualShown : rows).length}>Download PDF</button>
+        <button className="btn secondary" onClick={exportExcel} disabled={!(isDirectors ? directorRows : isCasuals ? casualShown : rows).length}>Export Excel</button>
       </div>
 
       {!separate && rows.length > 0 && (
@@ -582,12 +597,19 @@ export default function Salaries() {
                 <td className="num"><strong>{inr(r.total)}</strong></td>
               </tr>
             ))}
+            {himagiriRow && (
+              <tr>
+                <td>{himagiriRow.sno}</td><td>{himagiriRow.name}</td>
+                <td /><td /><td /><td /><td />
+                <td className="num"><strong>{inr(himagiriRow.total)}</strong></td>
+              </tr>
+            )}
             {casualRows.length === 0 && <tr><td colSpan={8} className="empty">No {separateGroup || "casual"} employees to show for this month yet.</td></tr>}
           </tbody>
-          {casualRows.length > 0 && (
+          {casualShown.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={3}>Total ({casualRows.length})</td>
+                <td colSpan={3}>Total ({casualShown.length})</td>
                 <td className="num">{inr(casualTotal("days"))}</td>
                 <td className="num">{inr(casualTotal("ot"))}</td>
                 <td className="num">{inr(casualTotal("dAmt"))}</td>

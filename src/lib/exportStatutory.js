@@ -1,6 +1,6 @@
 // lib/exportStatutory.js — Excel / PDF for the EPF and ESI statements.
 //   spec = {
-//     headLines: ["SIEC INDIA PRIVATE LIMITED", "E P F Statement for the month of OCTOBER 2026", "Establishment ID: ..."],
+//     headLines: ["SIEC India Private Limited", "E P F Statement for the month of OCTOBER 2026", "Establishment ID: ..."],
 //     columns:   [{ header, value: (row) => cell, align: "left" | "right" }],
 //     rows, totals: [ one value per column, "" for none ],
 //     blocks:    [ [cell, cell, ...], ... ]   // lines under the totals, each as { cells: [...], bold }

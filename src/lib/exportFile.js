@@ -75,14 +75,14 @@ export async function exportXlsx(opts, filename) {
   saveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
 }
 
-// ---------- PDF (landscape, ruled table, Prepared by / Checked by / Authority underneath) ----------
+// ---------- PDF (ruled table, Prepared by / Checked by / Authority right under the table) ----------
 // orientation: "landscape" (default) or "portrait".
-// Space is left for filing: portrait -> the table is moved to the right (wide left margin for the file holes);
-// landscape -> the table is moved down (wide top margin).
-export const PDF_FILING_SPACE_MM = 15;
-const landscapeTop = (portrait) => (portrait ? 10 : 10 + PDF_FILING_SPACE_MM); // top margin on pages after the first
+// Space is left for filing on every page: the table is moved to the right (wide left margin)
+// and moved down (empty space at the top of every page).
+export const PDF_LEFT_SPACE_MM = 25;   // empty space on the left  -> table starts further right
+export const PDF_TOP_SPACE_MM = 25;    // empty space at the top   -> on the first page AND on every following page
 // compact: true -> smaller text, tight cell padding and a table only as wide as its content (used for WAGES-ABS, which has many columns)
-export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false }) {
+export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null }) {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
 
@@ -91,9 +91,9 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   const doc = new jsPDF({ orientation: portrait ? "portrait" : "landscape", unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const margin = 10;
-  const left = portrait ? PDF_FILING_SPACE_MM : margin;      // portrait: move everything right
-  const topStart = portrait ? 12 : 12 + PDF_FILING_SPACE_MM; // landscape: move everything down
+  const margin = 10;                  // right / bottom margin
+  const left = PDF_LEFT_SPACE_MM;     // table moved to the right
+  const topStart = PDF_TOP_SPACE_MM;  // space left on top
 
   let y = topStart;
   // Company letterhead (SIEC / ST), centred over the table
@@ -126,26 +126,30 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     foot: [totalsRow(cols, rows, false).map(show)],   // PDF: just "Total", no employee count
     showFoot: "lastPage",
     theme: "grid",
-    tableWidth: compact ? "wrap" : "auto",
-    margin: { left, right: margin, top: landscapeTop(portrait), bottom: 10 },
+    tableWidth: compact || columnWidths ? "wrap" : "auto",
+    margin: { left, right: margin, top: PDF_TOP_SPACE_MM, bottom: 10 },   // top: space on pages after the first
     styles: { font: "helvetica", fontSize: compact ? 7.2 : 8.5, cellPadding: compact ? { top: 1, bottom: 1, left: 1.2, right: 1.2 } : 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
     headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold", halign: "center", valign: "middle" },
     footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold" },
-    columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: textHeaders.has(c.header) ? "left" : "right" }])),
+    columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: textHeaders.has(c.header) ? "left" : "right", ...(columnWidths?.[c.header] ? { cellWidth: columnWidths[c.header] } : {}) }])),
     didParseCell: (d) => {
       if (d.section === "head") d.cell.styles.halign = "center";   // heading row: text centred
       else if (d.section === "foot" && !textHeaders.has(cols[d.column.index].header)) d.cell.styles.halign = "right";
     },
   });
 
-  // Prepared by (left) · Checked by (centre) · Authority (right), under the table
-  let sy = doc.lastAutoTable.finalY + 14;
-  if (sy > pageH - 12) { doc.addPage(); sy = 25; }
+  // Prepared by (left) · Checked by (centre) · Authority (right), directly under the table.
+  // They line up with the table's real left and right edges (also when the table is "wrap" / compact).
+  const tbl = doc.lastAutoTable;
+  const tableLeft = left;
+  const tableRight = left + Math.max(90, tbl.columns.reduce((sum, c) => sum + c.width, 0));   // at least 90 mm so the 3 labels never overlap
+  let sy = tbl.finalY + 14;
+  if (sy > pageH - 12) { doc.addPage(); sy = PDF_TOP_SPACE_MM + 5; }   // no room left -> next page, still below the top space
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.text(PDF_SIGNATURES.left, left, sy);
-  doc.text(PDF_SIGNATURES.center, (left + pageW - margin) / 2, sy, { align: "center" });
-  doc.text(PDF_SIGNATURES.right, pageW - margin, sy, { align: "right" });
+  doc.text(PDF_SIGNATURES.left, tableLeft, sy);
+  doc.text(PDF_SIGNATURES.center, (tableLeft + tableRight) / 2, sy, { align: "center" });
+  doc.text(PDF_SIGNATURES.right, tableRight, sy, { align: "right" });
   return doc;
 }
 

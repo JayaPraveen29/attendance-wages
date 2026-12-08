@@ -17,6 +17,7 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
     const others = num(entry?.others);                       // typed on the Directors paysheet; shown on the payslip's last deduction line
     return {
       daysLabel: "",
+      paysheetSalary: income,
       lines: { basic: income, incentive: 0, other: 0, pt: 0, esi: 0, epf: 0, tds, advance: 0, others },
       earnings: [{ label: "Income", amount: income }],
       deductions: [{ label: "TDS", amount: tds }, { label: "Others", amount: others }],
@@ -40,6 +41,7 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
     if (total !== dAmt + otAmt) earnings.push({ label: "Rounding", amount: total - dAmt - otAmt });
     return {
       daysLabel: `${days} days`,
+      paysheetSalary: rate,
       lines: { basic: dAmt, incentive: otAmt, other: total - dAmt - otAmt, pt: 0, esi: 0, epf: 0, tds: 0, advance: 0 },
       earnings, deductions: [], gross: total, totalDeductions: 0, net: total,
     };
@@ -68,6 +70,8 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
   const grossShown = e.category === "Workers" ? (r.bankGross ?? r.earned) : r.totalEarnings;
   return {
     daysLabel: `${r.paidDays} days`,
+    // "Salary" shown on the payslip next to the pay period = the Paysheet salary of the paysheet (computeRow's paysheetSalary)
+    paysheetSalary: r.paysheetSalary ?? (num(e.statutorySalary) > 0 ? num(e.statutorySalary) : num(e.actualSalary) > 0 ? num(e.actualSalary) : num(e.grossSalary)),
     // the fixed lines of the printed payslip form
     lines: { basic: e.category === "Workers" ? (r.bankGross ?? r.earned) : r.earned, incentive: r.otAmt, other: rounding, // Workers: Basic Salary = Salary payable of the wages paysheet; Incentive / Other are shown as "-" on the form until they are sorted out
             pt: r.pt, esi: r.esi, epf: r.epf, tds: 0, advance: r.advance },

@@ -31,8 +31,8 @@ export const ESI_EMPLOYER_RATE = 0.0325;
 
 // Heading details per Group (blank = line left out). Fill the ST numbers here when you have them.
 export const STATUTORY_COMPANIES = {
-  SIEC: { name: "SIEC INDIA PRIVATE LIMITED", epfId: "GRGNT0049434000", esiRegn: "62 00 035327 000 06 99" },
-  ST: { name: "STANDARD INDUSTRIAL ENGINEERING COMPANY", epfId: "", esiRegn: "" },
+  SIEC: { name: "SIEC India Private Limited", epfId: "GRGNT0049434000", esiRegn: "62 00 035327 000 06 99" },
+  ST: { name: "Standard Industrial Engineering Company", epfId: "", esiRegn: "" },
 };
 export const companyFor = (group) => STATUTORY_COMPANIES[String(group || "").trim().toUpperCase()] || (group ? { name: String(group).toUpperCase(), epfId: "", esiRegn: "" } : STATUTORY_COMPANIES.SIEC);
 const ROMAN = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V" };
@@ -98,7 +98,7 @@ const manualDays = (entry, key) => (entry && entry[key] !== undefined && entry[k
 export function buildEpf(calcs, month, entries = {}) {
   const cap = epfCapFor(month);
   const rows = calcs
-    .filter(({ calc, employee: e }) => e.epf === true && !calc.epfStopped)   // 58 years completed (and not ticked "Above 58 years EPF applicable"): not on the EPF statement
+    .filter(({ calc, employee: e }) => e.epf === true && !calc.epfStopped && (calc.bankGross || 0) > 0)   // 58 years completed (and not ticked "Above 58 years EPF applicable"): not on the EPF statement; Salary payable = 0: person not shown (website, PDF and Excel all use these rows)
     .map(({ calc, employee: e, lpDays, paidDays }) => {
       const salary = paidDays > 0 ? calc.paysheetSalary || 0 : 0;
       const epfSalary = Math.min(calc.bankGross || 0, cap);   // EPF Salary = Salary payable, capped at the wage ceiling
