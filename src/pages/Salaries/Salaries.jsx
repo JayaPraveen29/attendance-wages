@@ -386,7 +386,7 @@ export default function Salaries() {
     // every report carries an S.No (Casuals / Directors already number their own rows)
     const data = isDirectors ? directorRows : isCasuals ? casualShown : rows.map((r, i) => ({ ...r, sno: i + 1 }));
     // Admin / Field / Directors: no report-name heading
-    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs || isStaffReport || isDirectors ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, columnWidths: separateGroup === "Giri" ? GIRI_PDF_WIDTHS : undefined, monthText, group: separateGroup || filters.group || "All", unit: separateGroup ? "All" : filters.unit || "All", columns, rows: data } };
+    return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs || isStaffReport || isDirectors ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, totalHeaders: isCasuals ? ["Days"] : [], columnWidths: separateGroup === "Giri" ? GIRI_PDF_WIDTHS : undefined, monthText, group: separateGroup || filters.group || "All", unit: separateGroup ? "All" : filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
     const { name, opts } = exportInfo();

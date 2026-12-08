@@ -9,9 +9,9 @@ import { headingLines, companyHeading, PDF_SIGNATURES, TOTAL_HEADERS, PDF_SKIP_H
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : Number(v));
 
 // ["Total", "", 1200, ...] -- "Total" label in the first text column, sums under TOTAL_HEADERS
-function totalsRow(columns, rows, showCount = true) {
+function totalsRow(columns, rows, showCount = true, extraTotals = []) {
   return columns.map((c, i) => {
-    if (TOTAL_HEADERS.has(c.header)) {
+    if (TOTAL_HEADERS.has(c.header) || extraTotals.includes(c.header)) {
       const sum = rows.reduce((t, r) => t + (isNaN(num(c.value(r))) ? 0 : num(c.value(r))), 0);
       return Math.round(sum * 100) / 100;
     }
@@ -32,7 +32,7 @@ const TWO_LINE_HEADERS = { "Paysheet salary": "Paysheet\nsalary", "Total deducti
 const headerText = (h) => TWO_LINE_HEADERS[h] || h;
 
 // ---------- Excel ----------
-export async function makeXlsx({ title, monthText, group, unit, columns, rows }) {
+export async function makeXlsx({ title, monthText, group, unit, columns, rows, totalHeaders = [] }) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Report");
@@ -61,7 +61,7 @@ export async function makeXlsx({ title, monthText, group, unit, columns, rows })
   head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEEA" } }; });
 
   rows.forEach((r) => ws.addRow(columns.map((c) => c.value(r))));
-  ws.addRow(totalsRow(columns, rows)).font = { bold: true };
+  ws.addRow(totalsRow(columns, rows, true, totalHeaders)).font = { bold: true };
 
   columns.forEach((c, i) => {
     const longest = Math.max(...headerText(c.header).split("\n").map((l) => l.length), ...rows.map((r) => String(c.value(r) ?? "").length));
@@ -82,7 +82,7 @@ export async function exportXlsx(opts, filename) {
 export const PDF_LEFT_SPACE_MM = 25;   // empty space on the left  -> table starts further right
 export const PDF_TOP_SPACE_MM = 25;    // empty space at the top   -> on the first page AND on every following page
 // compact: true -> smaller text, tight cell padding and a table only as wide as its content (used for WAGES-ABS, which has many columns)
-export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null }) {
+export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null, totalHeaders = [] }) {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
 
@@ -123,7 +123,7 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     startY: y - 1,
     head: [cols.map((c) => headerText(c.header))],
     body: rows.map((r) => cols.map((c) => show(c.value(r)))),
-    foot: [totalsRow(cols, rows, false).map(show)],   // PDF: just "Total", no employee count
+    foot: [totalsRow(cols, rows, false, totalHeaders).map(show)],   // PDF: just "Total", no employee count
     showFoot: "lastPage",
     theme: "grid",
     tableWidth: compact || columnWidths ? "wrap" : "auto",
