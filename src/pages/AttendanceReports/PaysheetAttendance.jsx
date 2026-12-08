@@ -1,0 +1,147 @@
+// pages/AttendanceReports/PaysheetAttendance.jsx
+// Paysheet attendance: the Actual attendance copied, then adjusted so that P and LP match the Paysheet salary report
+// (Sundays and holidays left out; leaves and absents copied from Actual). The rules live in lib/paysheetAttendance.js.
+import { useEffect, useMemo, useState } from "react";
+import { listenEmployees } from "../../lib/employees";
+import { listenAttendanceDetails, STATUS_SHORT, usesLeaveSanctioned } from "../../lib/attendance";
+import { computeRow, DEFAULT_WORKING_DAYS, listenEntries, listenPayrollMonth } from "../../lib/payroll";
+import { buildPaysheetAttendance } from "../../lib/paysheetAttendance";
+import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/dates";
+import { exportXlsx, exportPdf } from "../../lib/exportFile";
+import EmployeePicker, { NO_PICK, pickEmployees } from "../../components/EmployeePicker";
+import "../Attendance/Attendance.css";
+
+const num = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const SHORT = { ...STATUS_SHORT, Sunday: "S", Off: "-" };
+const byCode = (a, b) =>
+  String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) ||
+  String(a.name ?? "").localeCompare(String(b.name ?? ""));
+
+export default function PaysheetAttendance() {
+  const [employees, setEmployees] = useState([]);
+  const [pick, setPick] = useState(NO_PICK);
+  const [month, setMonth] = useState(thisMonth());
+  const [map, setMap] = useState({});
+  const [entries, setEntries] = useState({});
+  const [payroll, setPayroll] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => listenEmployees(setEmployees, (e) => setError(e.message)), []);
+  useEffect(() => {
+    if (!month) return undefined;
+    const d = datesOfMonth(month);
+    const fail = (e) => setError(e.message);
+    const u1 = listenAttendanceDetails(d[0], d[d.length - 1], setMap, fail);
+    const u2 = listenEntries(month, setEntries, fail);
+    const u3 = listenPayrollMonth(month, setPayroll, fail);
+    return () => { u1(); u2(); u3(); };
+  }, [month]);
+
+  const days = useMemo(() => (month ? datesOfMonth(month) : []), [month]);
+  const workingDays = payroll?.paysheetDays ?? DEFAULT_WORKING_DAYS;   // the "Working days" box of the Paysheet salary report
+  const people = useMemo(() => pickEmployees(employees, pick).sort(byCode), [employees, pick]);
+
+  const rows = useMemo(() => {
+    if (!month) return [];
+    const monthDays = daysInMonth(month);
+    // the Actual attendance as entered, plus the counts the Paysheet salary report works from
+    const statusMap = {};
+    const ot = {};
+    Object.entries(map).forEach(([k, v]) => { statusMap[k] = v.status; if (v.status) { const id = k.slice(0, k.lastIndexOf("_")); ot[id] = (ot[id] || 0) + (Number(v.ot) || 0); } });
+    const counts = {};
+    Object.entries(statusMap).forEach(([k, st]) => {
+      const id = k.slice(0, k.lastIndexOf("_"));
+      const c = (counts[id] = counts[id] || { Present: 0, "Half day": 0, "HD Leave": 0, LS: 0, Holiday: 0, Leave: 0, Absent: 0 });
+      if (st in c) c[st] += 1;
+    });
+    return people.map((e) => {
+      const actual = {};
+      days.forEach((d) => { actual[d] = statusMap[`${e.id}_${d}`]; });
+      // Workers: P of the Paysheet salary report (the bank days). Everyone else is copied from Actual without adjusting.
+      let targetP = null;
+      if (e.category === "Workers") {
+        targetP = computeRow({
+          employee: e, month, counts: counts[e.id], workingDays, payDays: monthDays,
+          entry: { ...(entries[e.id] || {}), otHours: ot[e.id] || 0 }, epfOn: "payable",
+        }).bankDays;
+      }
+      const res = buildPaysheetAttendance({ dates: days, actual, targetP, workingDays, staff: usesLeaveSanctioned(e) });
+      return { e, ...res };
+    });
+  }, [people, map, entries, workingDays, month, days]);
+
+  const exportInfo = () => {
+    const dayCols = days.map((d) => ({ header: String(Number(d.slice(8))), value: (r) => r.cells[d] }));
+    const columns = [
+      { header: "Emp ID", value: (r) => r.code }, { header: "Name", value: (r) => r.name },
+      ...dayCols,
+      { header: "P", value: (r) => r.p }, { header: "LP", value: (r) => r.lp },
+    ];
+    const data = rows.map((r) => {
+      const cells = {};
+      days.forEach((d) => { cells[d] = SHORT[r.cells[d].status] ?? ""; });
+      return { code: r.e.code, name: r.e.name, cells, p: r.p, lp: r.lp };
+    });
+    const widths = { "Emp ID": 11, Name: 30, P: 8, LP: 8 };
+    days.forEach((d) => { widths[String(Number(d.slice(8)))] = 5.8; });
+    return {
+      file: `paysheet-attendance-${month}`,
+      opts: { title: "Paysheet attendance", monthText: monthLabel(month), group: pick.group || "All", unit: pick.unit || "All",
+        columns, rows: data, orientation: "landscape", compact: true, columnWidths: widths },
+    };
+  };
+  const run = async (fn, ext) => {
+    const { file, opts } = exportInfo();
+    try { await fn(opts, `${file}.${ext}`); } catch (e) { setError(e.message); }
+  };
+
+  return (
+    <div className="page">
+      <h1>Paysheet attendance</h1>
+      {error && <div className="msg error">{error}</div>}
+
+      <div className="toolbar">
+        <label className="field">Month
+          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        </label>
+        <EmployeePicker employees={employees} value={pick} onChange={setPick} />
+        <button className="btn secondary" onClick={() => run(exportPdf, "pdf")} disabled={!rows.length || !month}>Download PDF</button>
+        <button className="btn secondary" onClick={() => run(exportXlsx, "xlsx")} disabled={!rows.length || !month}>Export Excel</button>
+      </div>
+
+      <div className="table-wrap">
+        <table className="data grid">
+          <thead>
+            <tr>
+              <th>Emp ID</th>
+              <th>Name</th>
+              {days.map((d) => <th key={d} className="num">{Number(d.slice(8))}</th>)}
+              <th className="num">P</th><th className="num">LP</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ e, cells, p, lp }) => (
+              <tr key={e.id}>
+                <td>{e.code}</td>
+                <td>{e.name}</td>
+                {days.map((d) => {
+                  const c = cells[d];
+                  return (
+                    <td key={d} className={`cell ${c.status ? c.status.replace(" ", "") : ""}`}
+                      style={c.adjusted ? { textDecoration: "underline" } : undefined}
+                      title={c.adjusted ? "Adjusted to match the Paysheet salary report" : undefined}>
+                      {c.status ? SHORT[c.status] : ""}
+                    </td>
+                  );
+                })}
+                <td className="num">{num(p)}</td>
+                <td className="num">{num(lp)}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={days.length + 4} className="empty">No employees match. Try a different search or filter.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

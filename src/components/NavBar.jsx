@@ -10,8 +10,10 @@ import {
 import "./NavBar.css";
 
 const BRAND = "Payroll Management";
-// pages that live under the Reports button
-const REPORT_PATHS = ["/salaries", "/epf", "/esi", "/professional-tax", "/payslip"];
+// pages that live under each button group
+const SALARY_REPORT_PATHS = ["/salaries", "/epf", "/esi", "/professional-tax", "/payslip"];
+const ATTENDANCE_REPORT_PATHS = ["/attendance-reports/actual", "/attendance-reports/paysheet"];
+const inPaths = (paths, pathname) => paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 const ICONS = {
   attendance: <path d="M8 2v3M16 2v3M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm4 11 2 2 4-4" />,
@@ -22,6 +24,8 @@ const ICONS = {
   esi: <path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10zM12 9v5M9.5 11.5h5" />,
   ptax: <path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" />,
   payslip: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
+  actual: <path d="M8 2v3M16 2v3M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm4 11 2 2 4-4" />,
+  paysheet: <path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4" />,
   reports: <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13h8M8 17h8M8 9h3" />,
   biodata: <path d="M4 4h16v16H4zM9 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm-3 6c0-2 1.5-3 3-3s3 1 3 3M14 8h4M14 12h4" />,
   approvals: <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6zm-3 9 2.2 2.2L15.5 10" />,
@@ -37,10 +41,12 @@ export default function NavBar() {
   const { profile, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
-  // the Reports group opens by itself when one of its pages is showing
-  const onReportPage = REPORT_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const [reportsOpen, setReportsOpen] = useState(onReportPage);
-  useEffect(() => { if (onReportPage) setReportsOpen(true); }, [onReportPage]);
+  // each report group opens by itself when one of its pages is showing
+  const onSalaryPage = inPaths(SALARY_REPORT_PATHS, pathname);
+  const onAttendancePage = inPaths(ATTENDANCE_REPORT_PATHS, pathname);
+  const [open, setOpen] = useState({ "Salaries Reports": onSalaryPage, "Attendance Reports": onAttendancePage });
+  useEffect(() => { if (onSalaryPage) setOpen((o) => ({ ...o, "Salaries Reports": true })); }, [onSalaryPage]);
+  useEffect(() => { if (onAttendancePage) setOpen((o) => ({ ...o, "Attendance Reports": true })); }, [onAttendancePage]);
   if (!profile) return null;
 
   const links = [
@@ -48,7 +54,7 @@ export default function NavBar() {
     { to: "/employees/new", label: "Create employee", icon: "create", show: canManageEmployees(profile) },
     { to: "/employees", label: "Manage employees", icon: "employees", show: canManageEmployees(profile), end: true },
     {
-      label: "Reports", icon: "reports", show: canUseSalaries(profile),
+      label: "Salaries Reports", icon: "reports", show: canUseSalaries(profile), active: onSalaryPage,
       children: [
         { to: "/salaries", label: "Salaries", icon: "salaries" },
         { to: "/epf", label: "EPF", icon: "epf" },
@@ -57,21 +63,28 @@ export default function NavBar() {
         { to: "/payslip", label: "Payslip", icon: "payslip" },
       ],
     },
+    {
+      label: "Attendance Reports", icon: "attendance", show: canUseSalaries(profile), active: onAttendancePage,
+      children: [
+        { to: "/attendance-reports/actual", label: "Actual attendance", icon: "actual" },
+        { to: "/attendance-reports/paysheet", label: "Paysheet attendance", icon: "paysheet" },
+      ],
+    },
     { to: "/biodata", label: "List of employees", icon: "biodata", show: canManageEmployees(profile) },
     { to: "/approvals", label: "Approvals", icon: "approvals", show: canApprove(profile) },
   ].filter((l) => l.show);
 
   const close = () => setMenuOpen(false);
   const cls = ({ isActive }) => (isActive ? "active" : "");
-  // one list for the sidebar and the mobile drawer; "Reports" is a button that opens its pages underneath
+  // one list for the sidebar and the mobile drawer; each report group is a button that opens its pages underneath
   const renderLinks = (onNavigate) => links.map((l) => (l.children ? (
     <div key={l.label} className="nav-group">
-      <button type="button" className={`nav-group-btn ${onReportPage ? "has-active" : ""}`}
-        onClick={() => setReportsOpen((o) => !o)} aria-expanded={reportsOpen}>
+      <button type="button" className={`nav-group-btn ${l.active ? "has-active" : ""}`}
+        onClick={() => setOpen((o) => ({ ...o, [l.label]: !o[l.label] }))} aria-expanded={!!open[l.label]}>
         <Icon name={l.icon} />{l.label}
-        <svg className={`nav-chevron ${reportsOpen ? "open" : ""}`} viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <svg className={`nav-chevron ${open[l.label] ? "open" : ""}`} viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
-      {reportsOpen && (
+      {open[l.label] && (
         <div className="nav-sub">
           {l.children.map((c) => (
             <NavLink key={c.to} to={c.to} className={cls} onClick={onNavigate}><Icon name={c.icon} />{c.label}</NavLink>

@@ -8,6 +8,8 @@ import AwaitingApproval from "./pages/AwaitingApproval/AwaitingApproval";
 import Attendance from "./pages/Attendance/Attendance";
 import CreateEmployee from "./pages/CreateEmployee/CreateEmployee";
 import ManageEmployees from "./pages/ManageEmployees/ManageEmployees";
+import ActualAttendance from "./pages/AttendanceReports/ActualAttendance";
+import PaysheetAttendance from "./pages/AttendanceReports/PaysheetAttendance";
 import Salaries from "./pages/Salaries/Salaries";
 import Epf from "./pages/Epf/Epf";
 import Esi from "./pages/Esi/Esi";
@@ -55,6 +57,8 @@ function AppRoutes() {
       {page("/attendance", Attendance)}
       {page("/employees/new", CreateEmployee, canManageEmployees)}
       {page("/employees", ManageEmployees, canManageEmployees)}
+      {page("/attendance-reports/actual", ActualAttendance, canUseSalaries)}
+      {page("/attendance-reports/paysheet", PaysheetAttendance, canUseSalaries)}
       {page("/salaries", Salaries, canUseSalaries)}
       {page("/epf", Epf, canUseSalaries)}
       {page("/esi", Esi, canUseSalaries)}

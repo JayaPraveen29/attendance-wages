@@ -21,4 +21,5 @@ td.cell.LS { background: #dfe9f2; color: #3f6f8f; }
 td.cell.Leave { background: #e8ecf1; color: var(--steel); }
 td.cell.Absent { background: #fdecea; color: var(--error); }
 td.cell.Holiday { background: #eee9fa; color: #6b4fbb; }
-tr.today-row td { background: #fffaf0; }
+tr.today-row td { background: #fffaf0; }td.cell.Sunday { background: #f0f0f0; color: #777; }
+td.cell.Off { background: #f6f6f6; color: #aaa; }
