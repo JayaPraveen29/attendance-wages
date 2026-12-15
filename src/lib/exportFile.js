@@ -4,7 +4,7 @@
 //   columns: [{ header, value: (row) => cell }]     rows: array of row objects
 //   The heading above the table comes from lib/exportFormat.js.
 
-import { headingLines, companyHeading, form25Heading, PDF_SIGNATURES, TOTAL_HEADERS, PDF_SKIP_HEADERS } from "./exportFormat";
+import { headingLines, companyHeading, form25Heading, FORM25_ABBREVIATIONS, PDF_SIGNATURES, TOTAL_HEADERS, PDF_SKIP_HEADERS } from "./exportFormat";
 
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : Number(v));
 
@@ -85,7 +85,15 @@ export async function makeXlsx({ title, monthText, group, unit, columns, rows, t
   head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEEA" } }; });
 
   rows.forEach((r) => ws.addRow(columns.map((c) => c.value(r))));
-  ws.addRow(totalsRow(columns, rows, true, totalHeaders)).font = { bold: true };
+  if (!form25) ws.addRow(totalsRow(columns, rows, true, totalHeaders)).font = { bold: true };   // Form 25 has no Total row
+
+  if (form25) {
+    ws.addRow([]); ws.addRow([]);
+    ws.addRow(["Abbreviations:"]);
+    const r = ws.addRow([FORM25_ABBREVIATIONS]);
+    ws.mergeCells(r.number, 1, r.number, Math.max(2, columns.length));
+    r.alignment = { wrapText: true, vertical: "top", horizontal: "left" }; r.height = 32;
+  }
 
   columns.forEach((c, i) => {
     const longest = Math.max(...headerText(c.header).split("\n").map((l) => l.length), ...rows.map((r) => String(c.value(r) ?? "").length));
@@ -151,8 +159,7 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     startY: y - 1,
     head: [cols.map((c) => headerText(c.header))],
     body: rows.map((r) => cols.map((c) => show(c.value(r)))),
-    foot: [totalsRow(cols, rows, false, totalHeaders).map(show)],   // PDF: just "Total", no employee count
-    showFoot: "lastPage",
+    ...(form25 ? {} : { foot: [totalsRow(cols, rows, false, totalHeaders).map(show)], showFoot: "lastPage" }),   // PDF: just "Total", no employee count (Form 25 has none)
     theme: "grid",
     tableWidth: compact || columnWidths ? "wrap" : "auto",
     margin: { left, right: margin, top: PDF_TOP_SPACE_MM, bottom: 10 },   // top: space on pages after the first
@@ -189,13 +196,21 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     doc.text(`Month: ${f25.monthText || ""}`, tableRight, fy, { align: "right" });
     doc.setPage(last);
   }   // at least 90 mm so the 3 labels never overlap
-  let sy = tbl.finalY + 14;
+  let sy = tbl.finalY + (form25 ? 29 : 14);   // Form 25: extra gap between the table and Prepared by / Checked by / Authority
   if (sy > pageH - 12) { doc.addPage(); sy = PDF_TOP_SPACE_MM + 5; }   // no room left -> next page, still below the top space
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.text(PDF_SIGNATURES.left, tableLeft, sy);
   doc.text(PDF_SIGNATURES.center, (tableLeft + tableRight) / 2, sy, { align: "center" });
   doc.text(PDF_SIGNATURES.right, tableRight, sy, { align: "right" });
+  if (form25) {
+    // Abbreviations at the bottom of the page
+    const lines = ["Abbreviations:", ...doc.splitTextToSize(FORM25_ABBREVIATIONS, tableRight - tableLeft)];
+    let ay = sy + 14;
+    if (ay + lines.length * 4.5 > pageH - 8) { doc.addPage(); ay = PDF_TOP_SPACE_MM + 5; }
+    doc.setFontSize(9.5);
+    lines.forEach((l) => { doc.text(l, tableLeft, ay); ay += 4.5; });
+  }
   return doc;
 }
 

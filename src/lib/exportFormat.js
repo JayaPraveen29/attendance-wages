@@ -57,6 +57,9 @@ const FORM25_PLACE = {
   SIEC: { place: "A Konduru", district: "NTR" },
   ST: { place: "Krishnaraopalem", district: "NTR" },
 };
+// Abbreviations printed at the bottom of the Form 25 page
+export const FORM25_ABBREVIATIONS =
+  "S - Sunday, P - Present, A - Absent, H - Half Day Present, HL - Half Day Leave, LS - Leave Sanctioned, L - Leave, HD - Holiday, LP - Loss of Pay";
 export function form25Heading(group, unit, monthText) {
   const g = String(group || "").trim().toUpperCase();
   const c = COMPANY_HEADINGS[g];
