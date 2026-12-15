@@ -9,12 +9,17 @@ import {
 import { db } from "../firebase";
 
 export const STATUSES = ["Present", "Half day", "Leave", "Absent", "Holiday"];
-export const STATUS_SHORT = { Present: "P", "Half day": "H", "HD Leave": "HL", LS: "LS", Leave: "L", Absent: "A", Holiday: "HD" };
-export const STATUS_BADGE = { Present: "green", "Half day": "amber", "HD Leave": "amber", LS: "grey", Leave: "grey", Absent: "red", Holiday: "amber" };
+export const STATUS_SHORT = { Present: "P", "Half day": "H", "HD Leave": "HL", LS: "LS", CL: "CL", EL: "EL", "HD CL": "HCL", "HD EL": "HEL", Leave: "L", Absent: "A", Holiday: "HD" };
+export const STATUS_BADGE = { Present: "green", "Half day": "amber", "HD Leave": "amber", "HD CL": "amber", "HD EL": "amber", LS: "grey", CL: "grey", EL: "grey", Leave: "grey", Absent: "red", Holiday: "amber" };
 
-// Admin Staff and Field Staff get "Half day" and "Leave sanctioned" buttons that can be ON TOGETHER.
-// Both on = one day stored as "HD Leave": 0.5 counts in P and the other 0.5 in LS (nothing in LP).
+// Admin Staff and Field Staff get "Half day", "CL" (casual leave) and "EL" (earned leave) buttons.
+// CL and EL are the two kinds of Leave sanctioned: in every calculation they count exactly like LS.
+// Half day + CL (or EL) can be ON TOGETHER = one day stored as "HD CL" (or "HD EL"): 0.5 counts in P and the other 0.5 in LS (nothing in LP).
+// "HD Leave" / "LS" are older records (before the CL / EL split); they still work and are counted the same way.
 export const HD_LEAVE = "HD Leave";
+export const CL = "CL", EL = "EL", HD_CL = "HD CL", HD_EL = "HD EL";
+// The status all calculations (payroll, salary reports, statutory ...) work with: CL / EL -> LS, HD CL / HD EL -> HD Leave.
+export const calcStatus = (st) => (st === CL || st === EL ? "LS" : st === HD_CL || st === HD_EL ? HD_LEAVE : st);
 
 // "Mark all unmarked Present": a Sunday is kept as Holiday for everyone except Workers / Casuals (they get Present as usual).
 const isWorkerOrCasual = (emp) => emp?.category === "Workers" || emp?.category === "Casuals";
@@ -26,24 +31,42 @@ const normStatus = (st) => (st === "Leave sanctioned" ? "LS" : st);
 export const LS_CATEGORIES = ["Admin Staff", "Field Staff"];
 export const usesLeaveSanctioned = (emp) => LS_CATEGORIES.includes(emp?.category);
 export const statusesFor = (emp) =>
-  usesLeaveSanctioned(emp) ? ["Present", "Half day", LEAVE_SANCTIONED, "Leave", "Absent", "Holiday"] : STATUSES;
+  usesLeaveSanctioned(emp) ? ["Present", "Half day", CL, EL, "Leave", "Absent", "Holiday"] : STATUSES;
 
 // Is this button lit for the stored status? Half day and Leave sanctioned both light up for "HD Leave".
 export const isStatusOn = (cur, button) =>
-  cur === button || (cur === HD_LEAVE && (button === "Half day" || button === LEAVE_SANCTIONED));
+  cur === button
+  || (cur === HD_LEAVE && (button === "Half day" || button === LEAVE_SANCTIONED))
+  || (cur === HD_CL && (button === "Half day" || button === CL))
+  || (cur === HD_EL && (button === "Half day" || button === EL));
 
 // What gets stored when `clicked` is pressed while `cur` is the current status (only Admin / Field staff see both buttons).
 //   Leave sanctioned + click Half day  -> HD Leave      Half day + click Leave sanctioned -> HD Leave
 //   HD Leave + click Half day          -> Leave sanctioned (half day switched off)
 //   HD Leave + click Leave sanctioned  -> Half day (leave sanctioned switched off)
+//   CL + click Half day -> HD CL     Half day + click CL -> HD CL     HD CL + click Half day -> CL     HD CL + click CL -> Half day
+//   EL: the same with EL / HD EL.     HD CL + click EL -> HD EL (the leave kind is switched)
 export const nextStatus = (cur, clicked, emp) => {
   if (!usesLeaveSanctioned(emp)) return clicked;
-  if (clicked === "Half day") return cur === LEAVE_SANCTIONED ? HD_LEAVE : cur === HD_LEAVE ? LEAVE_SANCTIONED : clicked;
-  if (clicked === LEAVE_SANCTIONED) return cur === "Half day" ? HD_LEAVE : cur === HD_LEAVE ? "Half day" : clicked;
+  if (clicked === "Half day") {
+    if (cur === CL) return HD_CL;
+    if (cur === EL) return HD_EL;
+    if (cur === HD_CL) return CL;
+    if (cur === HD_EL) return EL;
+    return cur === LEAVE_SANCTIONED ? HD_LEAVE : cur === HD_LEAVE ? LEAVE_SANCTIONED : clicked;   // older records
+  }
+  if (clicked === CL || clicked === EL) {
+    const hd = clicked === CL ? HD_CL : HD_EL;
+    if (cur === "Half day" || cur === HD_LEAVE) return hd;
+    if (cur === HD_CL || cur === HD_EL) return cur === hd ? "Half day" : hd;
+    return clicked;
+  }
   return clicked;
 };
 export const statusLabel = (status, emp) =>
   status === HD_LEAVE ? "H.d leave sanctioned"
+    : status === HD_CL ? "H.d CL"
+    : status === HD_EL ? "H.d EL"
     : status === LEAVE_SANCTIONED ? "Leave sanctioned"
     : status;
 
@@ -102,7 +125,10 @@ export function setOvertime(employeeId, date, ot, markedBy) {
 
 // Live attendance for an inclusive date range ("YYYY-MM-DD" strings).
 // callback gets a map: `${employeeId}_${date}` -> status
-export function listenAttendance(startDate, endDate, callback, onError) {
+// By default CL / EL come back as LS and HD CL / HD EL as HD Leave, so every calculation works unchanged.
+// options.raw = true keeps CL / EL / HD CL / HD EL (the Attendance pages and the attendance reports show them).
+export function listenAttendance(startDate, endDate, callback, onError, options = {}) {
+  const conv = (st) => (options.raw ? normStatus(st) : calcStatus(normStatus(st)));
   const q = query(
     collection(db, "attendance"),
     where("date", ">=", startDate),
@@ -114,7 +140,7 @@ export function listenAttendance(startDate, endDate, callback, onError) {
       const map = {};
       snap.forEach((d) => {
         const x = d.data();
-        map[`${x.employeeId}_${x.date}`] = normStatus(x.status);
+        map[`${x.employeeId}_${x.date}`] = conv(x.status);
       });
       callback(map);
     },
@@ -123,7 +149,8 @@ export function listenAttendance(startDate, endDate, callback, onError) {
 }
 
 // Same as listenAttendance but each entry is { status, ot } (ot = OT hours, 0 if none).
-export function listenAttendanceDetails(startDate, endDate, callback, onError) {
+export function listenAttendanceDetails(startDate, endDate, callback, onError, options = {}) {
+  const conv = (st) => (options.raw ? normStatus(st) : calcStatus(normStatus(st)));
   const q = query(
     collection(db, "attendance"),
     where("date", ">=", startDate),
@@ -135,7 +162,7 @@ export function listenAttendanceDetails(startDate, endDate, callback, onError) {
       const map = {};
       snap.forEach((d) => {
         const x = d.data();
-        map[`${x.employeeId}_${x.date}`] = { status: normStatus(x.status), ot: Number(x.ot) || 0 };
+        map[`${x.employeeId}_${x.date}`] = { status: conv(x.status), ot: Number(x.ot) || 0 };
       });
       callback(map);
     },
@@ -147,7 +174,8 @@ export function listenAttendanceDetails(startDate, endDate, callback, onError) {
 // -> { [employeeId]: { Present, "Half day", "HD Leave", Leave, Absent } }
 export function countsByEmployee(map) {
   const out = {};
-  for (const [key, status] of Object.entries(map)) {
+  for (const [key, raw] of Object.entries(map)) {
+    const status = calcStatus(raw);   // works for raw and normalised maps
     const id = key.slice(0, key.lastIndexOf("_"));
     out[id] = out[id] || { Present: 0, "Half day": 0, "HD Leave": 0, LS: 0, Holiday: 0, Leave: 0, Absent: 0 };
     // Holiday is counted on its own only: it is not added to P, Leave / LS, or paid days.

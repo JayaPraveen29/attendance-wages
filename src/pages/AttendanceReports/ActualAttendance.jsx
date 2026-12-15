@@ -3,7 +3,7 @@
 // one row per employee, one column per day, with P / L / A / OT totals.
 import { useEffect, useMemo, useState } from "react";
 import { listenEmployees } from "../../lib/employees";
-import { listenAttendanceDetails, STATUS_SHORT } from "../../lib/attendance";
+import { listenAttendanceDetails, STATUS_SHORT, calcStatus } from "../../lib/attendance";
 import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
 import { exportXlsx, exportPdf } from "../../lib/exportFile";
 import EmployeePicker, { NO_PICK, pickEmployees } from "../../components/EmployeePicker";
@@ -25,7 +25,7 @@ export default function ActualAttendance() {
   useEffect(() => {
     if (!month) return undefined;
     const d = datesOfMonth(month);
-    return listenAttendanceDetails(d[0], d[d.length - 1], setMap, (e) => setError(e.message));
+    return listenAttendanceDetails(d[0], d[d.length - 1], setMap, (e) => setError(e.message), { raw: true });
   }, [month]);
 
   const days = month ? datesOfMonth(month) : [];
@@ -37,12 +37,13 @@ export default function ActualAttendance() {
     for (const [key, r] of Object.entries(map)) {
       const id = key.slice(0, key.lastIndexOf("_"));
       const t = (out[id] = out[id] || { present: 0, leave: 0, absent: 0, holiday: 0, ot: 0 });
-      if (r.status === "Present") t.present += 1;
-      else if (r.status === "Half day") t.present += 0.5;
-      else if (r.status === "HD Leave") { t.present += 0.5; t.leave += 0.5; }
-      else if (r.status === "LS" || r.status === "Leave") t.leave += 1;
-      else if (r.status === "Absent") t.absent += 1;
-      else if (r.status === "Holiday") t.holiday += 1;
+      const st = calcStatus(r.status);   // CL / EL count as LS, HD CL / HD EL as HD Leave
+      if (st === "Present") t.present += 1;
+      else if (st === "Half day") t.present += 0.5;
+      else if (st === "HD Leave") { t.present += 0.5; t.leave += 0.5; }
+      else if (st === "LS" || st === "Leave") t.leave += 1;
+      else if (st === "Absent") t.absent += 1;
+      else if (st === "Holiday") t.holiday += 1;
       if (r.status) t.ot += r.ot || 0;
     }
     return out;

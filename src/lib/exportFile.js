@@ -125,7 +125,8 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 10;                  // right / bottom margin
   const left = PDF_LEFT_SPACE_MM;     // table moved to the right
-  const topStart = PDF_TOP_SPACE_MM;  // space left on top
+  const topSpace = form25 ? 15 : PDF_TOP_SPACE_MM;   // Form 25 needs the room, so it uses less space on top
+  const topStart = topSpace;  // space left on top
 
   let y = topStart;
   // Company letterhead (SIEC / ST), centred over the table
@@ -162,7 +163,7 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     ...(form25 ? {} : { foot: [totalsRow(cols, rows, false, totalHeaders).map(show)], showFoot: "lastPage" }),   // PDF: just "Total", no employee count (Form 25 has none)
     theme: "grid",
     tableWidth: compact || columnWidths ? "wrap" : "auto",
-    margin: { left, right: margin, top: PDF_TOP_SPACE_MM, bottom: 10 },   // top: space on pages after the first
+    margin: { left, right: margin, top: topSpace, bottom: 10 },   // top: space on pages after the first
     styles: { font: "helvetica", fontSize: compact ? 7.2 : 8.5, cellPadding: compact ? { top: 1, bottom: 1, left: 1.2, right: 1.2 } : 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
     headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold", halign: "center", valign: "middle" },
     footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold" },
@@ -196,8 +197,8 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     doc.text(`Month: ${f25.monthText || ""}`, tableRight, fy, { align: "right" });
     doc.setPage(last);
   }   // at least 90 mm so the 3 labels never overlap
-  let sy = tbl.finalY + (form25 ? 29 : 14);   // Form 25: extra gap between the table and Prepared by / Checked by / Authority
-  if (sy > pageH - 12) { doc.addPage(); sy = PDF_TOP_SPACE_MM + 5; }   // no room left -> next page, still below the top space
+  let sy = tbl.finalY + (form25 ? 26 : 14);   // Form 25: extra gap between the table and Prepared by / Checked by / Authority
+  if (sy > pageH - 12) { doc.addPage(); sy = topSpace + 5; }   // no room left -> next page, still below the top space
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.text(PDF_SIGNATURES.left, tableLeft, sy);
@@ -206,8 +207,8 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   if (form25) {
     // Abbreviations at the bottom of the page
     const lines = ["Abbreviations:", ...doc.splitTextToSize(FORM25_ABBREVIATIONS, tableRight - tableLeft)];
-    let ay = sy + 14;
-    if (ay + lines.length * 4.5 > pageH - 8) { doc.addPage(); ay = PDF_TOP_SPACE_MM + 5; }
+    let ay = sy + 12;
+    if (ay + lines.length * 4.5 > pageH - 8) { doc.addPage(); ay = topSpace + 5; }
     doc.setFontSize(9.5);
     lines.forEach((l) => { doc.text(l, tableLeft, ay); ay += 4.5; });
   }

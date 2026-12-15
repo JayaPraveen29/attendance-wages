@@ -17,7 +17,7 @@ export default function MyAttendance({ employees }) {
   useEffect(() => {
     if (!month) return undefined;
     const days = datesOfMonth(month);
-    return listenAttendance(days[0], days[days.length - 1], setMap, (e) => setError(e.message));
+    return listenAttendance(days[0], days[days.length - 1], setMap, (e) => setError(e.message), { raw: true });
   }, [month]);
 
   if (!me) {
@@ -32,6 +32,9 @@ export default function MyAttendance({ employees }) {
   const todayStatus = map[`${me.id}_${today}`];
   const counts = countsByEmployee(map)[me.id] || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };
   const days = month ? datesOfMonth(month) : [];
+  // CL / EL cards include their half days (HD CL / HD EL); the rest comes from the normal counts (CL / EL count as LS)
+  const rawCount = (st) => Object.entries(map).filter(([k, v]) => k.startsWith(`${me.id}_`) && v === st).length;
+  const clDays = rawCount("CL") + 0.5 * rawCount("HD CL"), elDays = rawCount("EL") + 0.5 * rawCount("HD EL");
 
   const markToday = async () => {
     setBusy(true); setError("");
@@ -63,7 +66,7 @@ export default function MyAttendance({ employees }) {
       </div>
       {month && (
         <p className="sub">
-          {monthLabel(month)} — Present {counts.Present} · Half day {counts["Half day"]} · H.d leave sanctioned {counts["HD Leave"] || 0} · Leave sanctioned {counts.LS || 0} · Leave {counts.Leave} · Absent {counts.Absent}
+          {monthLabel(month)} — Present {counts.Present} · Half day {counts["Half day"]} · H.d leave sanctioned {counts["HD Leave"] || 0} · CL {clDays} · EL {elDays} · Leave sanctioned (older) {rawCount("LS")} · Leave {counts.Leave} · Absent {counts.Absent}
         </p>
       )}
       <div className="table-wrap">

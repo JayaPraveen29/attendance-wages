@@ -1,7 +1,7 @@
 // Month grid: one row per employee, one column per day (P / H / L / A).
 // Totals: P counts a half day as 0.5 (2 H = 1 P), then L, A and OT hours (workers and casuals).
 import { useEffect, useMemo, useState } from "react";
-import { listenAttendanceDetails, STATUS_SHORT } from "../../lib/attendance";
+import { listenAttendanceDetails, STATUS_SHORT, calcStatus } from "../../lib/attendance";
 import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
 
 // 3 -> "3", 2.5 -> "2.5"
@@ -15,7 +15,7 @@ export default function MonthGrid({ employees }) {
   useEffect(() => {
     if (!month) return undefined;
     const days = datesOfMonth(month);
-    return listenAttendanceDetails(days[0], days[days.length - 1], setMap, (e) => setError(e.message));
+    return listenAttendanceDetails(days[0], days[days.length - 1], setMap, (e) => setError(e.message), { raw: true });
   }, [month]);
 
   const days = month ? datesOfMonth(month) : [];
@@ -27,11 +27,12 @@ export default function MonthGrid({ employees }) {
     for (const [key, r] of Object.entries(map)) {
       const id = key.slice(0, key.lastIndexOf("_"));
       const t = (out[id] = out[id] || { present: 0, leave: 0, absent: 0, ot: 0 });
-      if (r.status === "Present") t.present += 1;
-      else if (r.status === "Half day") t.present += 0.5;
-      else if (r.status === "HD Leave") { t.present += 0.5; t.leave += 0.5; } // 0.5 P + 0.5 LS
-      else if (r.status === "LS" || r.status === "Leave") t.leave += 1;
-      else if (r.status === "Absent") t.absent += 1;
+      const st = calcStatus(r.status);   // CL / EL count as LS, HD CL / HD EL as HD Leave
+      if (st === "Present") t.present += 1;
+      else if (st === "Half day") t.present += 0.5;
+      else if (st === "HD Leave") { t.present += 0.5; t.leave += 0.5; } // 0.5 P + 0.5 LS
+      else if (st === "LS" || st === "Leave") t.leave += 1;
+      else if (st === "Absent") t.absent += 1;
       if (r.status) t.ot += r.ot || 0;
     }
     return out;

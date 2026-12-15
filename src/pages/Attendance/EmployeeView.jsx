@@ -44,11 +44,11 @@ export default function EmployeeView({ employees }) {
   useEffect(() => {
     setOtDraft({});
     if (!days.length || tooLong) { setMap({}); return undefined; }
-    return listenAttendanceDetails(days[0], days[days.length - 1], setMap, (e) => setError(e.message));
+    return listenAttendanceDetails(days[0], days[days.length - 1], setMap, (e) => setError(e.message), { raw: true });
   }, [days, tooLong]);
 
   const rec = (d) => (emp ? map[`${emp.id}_${d}`] : undefined);
-  const counts = { Present: 0, "Half day": 0, "HD Leave": 0, LS: 0, Leave: 0, Absent: 0, Holiday: 0 };
+  const counts = { Present: 0, "Half day": 0, "HD Leave": 0, "HD CL": 0, "HD EL": 0, LS: 0, CL: 0, EL: 0, Leave: 0, Absent: 0, Holiday: 0 };
   let otTotal = 0;
   if (emp) {
     for (const d of days) {
@@ -59,11 +59,15 @@ export default function EmployeeView({ employees }) {
   }
   // LP = (days in the range - Holiday days) - P - LS. Holiday days are not working days, so they never count as LP (same as the Salaries page).
   // H.d leave sanctioned = 0.5 in P + 0.5 sanctioned leave, so it adds nothing to LP.
-  const pDays = counts.Present + 0.5 * counts["Half day"] + 0.5 * counts["HD Leave"];
+  // CL / EL count exactly like LS, HD CL / HD EL exactly like H.d leave sanctioned
+  const hdAll = counts["HD Leave"] + counts["HD CL"] + counts["HD EL"];       // H.d leave sanctioned days (any kind)
+  const lsAll = counts.LS + counts.CL + counts.EL;                            // full leave sanctioned days (LS, CL, EL)
+  const clDays = counts.CL + 0.5 * counts["HD CL"], elDays = counts.EL + 0.5 * counts["HD EL"];   // CL / EL cards include their half days
+  const pDays = counts.Present + 0.5 * counts["Half day"] + 0.5 * hdAll;
   // "P + LS" card: P = Present + half of each Half day; LS = Leave sanctioned + half of each H.d leave sanctioned
   const pOnly = pDays; // Present + half of each Half day + the present half of each H.d leave sanctioned
-  const lsPart = counts.LS + 0.5 * counts["HD Leave"];
-  const lpDays = Math.max(0, (days.length - counts.Holiday) - pDays - (usesLeaveSanctioned(emp) ? counts.LS : counts.Leave + counts.LS) - 0.5 * counts["HD Leave"]);
+  const lsPart = lsAll + 0.5 * hdAll;
+  const lpDays = Math.max(0, (days.length - counts.Holiday) - pDays - (usesLeaveSanctioned(emp) ? lsAll : counts.Leave + lsAll) - 0.5 * hdAll);
   const today = todayStr();
 
   // From can never be after To
@@ -159,7 +163,10 @@ export default function EmployeeView({ employees }) {
           <div className="stats">
             <div className="stat present"><div className="label">{usesLeaveSanctioned(emp) ? "P + LS" : "Present"}</div><div className="value">{usesLeaveSanctioned(emp) ? `${pOnly} + ${lsPart} = ${pOnly + lsPart}` : pDays}</div></div>
             <div className="stat half"><div className="label">Half day</div><div className="value">{counts["Half day"]}</div></div>
-            {usesLeaveSanctioned(emp) && <div className="stat half"><div className="label">H.d leave sanctioned</div><div className="value">{counts["HD Leave"]}</div></div>}
+            {usesLeaveSanctioned(emp) && <div className="stat half"><div className="label">H.d leave sanctioned</div><div className="value">{hdAll}</div></div>}
+            {usesLeaveSanctioned(emp) && <div className="stat leave"><div className="label">CL</div><div className="value">{clDays}</div></div>}
+            {usesLeaveSanctioned(emp) && <div className="stat leave"><div className="label">EL</div><div className="value">{elDays}</div></div>}
+            {usesLeaveSanctioned(emp) && counts.LS > 0 && <div className="stat leave"><div className="label">Leave sanctioned</div><div className="value">{counts.LS}</div></div>}
             <div className="stat leave"><div className="label">Leave</div><div className="value">{counts.Leave}</div></div>
             <div className="stat absent"><div className="label">Absent</div><div className="value">{counts.Absent}</div></div>
             <div className="stat absent"><div className="label">LP</div><div className="value">{lpDays}</div></div>

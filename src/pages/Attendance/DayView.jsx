@@ -2,7 +2,7 @@
 // Workers and Casuals also get an OT (hours) box. With a range, the status / OT you set is applied to every day in it.
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, STATUSES, HD_LEAVE, LEAVE_SANCTIONED, bulkStatusFor, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
+import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, STATUSES, HD_LEAVE, LEAVE_SANCTIONED, CL, EL, HD_CL, HD_EL, bulkStatusFor, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
 import { todayStr, dayLabel } from "../../lib/dates";
 
 const MAX_DAYS = 62;
@@ -40,7 +40,7 @@ export default function DayView({ employees }) {
   useEffect(() => {
     setOtDraft({});
     if (!dates.length || tooLong) { setMap({}); return undefined; }
-    return listenAttendanceDetails(dates[0], dates[dates.length - 1], setMap, (e) => setError(e.message));
+    return listenAttendanceDetails(dates[0], dates[dates.length - 1], setMap, (e) => setError(e.message), { raw: true });
   }, [dates, tooLong]);
 
   const active = useMemo(() => employees.filter((e) => e.active), [employees]);
@@ -115,15 +115,23 @@ export default function DayView({ employees }) {
   };
 
   // Totals are counted in employee-days (for a single date this is just employees).
-  const rawSummary = [...STATUSES, HD_LEAVE, LEAVE_SANCTIONED].map((s) => [
+  const rawSummary = [...STATUSES, HD_LEAVE, LEAVE_SANCTIONED, CL, EL, HD_CL, HD_EL].map((s) => [
     s, active.reduce((n, e) => n + dates.filter((d) => rec(e, d)?.status === s).length, 0),
   ]);
-  // Present also gets 0.5 for every Half day and every H.d leave sanctioned day
   const cnt = (k) => rawSummary.find(([s]) => s === k)[1];
-  const summary = rawSummary
-    .map(([s, n]) => [s, s === "Present" ? n + 0.5 * cnt("Half day") + 0.5 * cnt(HD_LEAVE) : n])
-    .filter(([s, n]) => s === HD_LEAVE ? n > 0 : s !== LEAVE_SANCTIONED); // H.d leave sanctioned card only shows when used; LS is shown inside "P + LS"
-  const showLs = active.some(usesLeaveSanctioned); // Admin / Field staff: Present card reads "P + LS"
+  const hdAll = cnt(HD_LEAVE) + cnt(HD_CL) + cnt(HD_EL);                 // H.d leave sanctioned days (any kind)
+  const lsAll = cnt(LEAVE_SANCTIONED) + cnt(CL) + cnt(EL);               // full leave sanctioned days (LS, CL, EL)
+  const clDays = cnt(CL) + 0.5 * cnt(HD_CL), elDays = cnt(EL) + 0.5 * cnt(HD_EL);   // CL / EL cards include their half days
+  const showLs = active.some(usesLeaveSanctioned); // Admin / Field staff: Present card reads "P + LS", and CL / EL cards show
+  // Present also gets 0.5 for every Half day and every H.d leave sanctioned day
+  const summary = [
+    ["Present", cnt("Present") + 0.5 * cnt("Half day") + 0.5 * hdAll],
+    ["Half day", cnt("Half day")],
+    ...(hdAll > 0 ? [[HD_LEAVE, hdAll]] : []),                            // H.d leave sanctioned card only shows when used
+    ...(showLs ? [[CL, clDays], [EL, elDays]] : []),
+    ...(cnt(LEAVE_SANCTIONED) > 0 ? [[LEAVE_SANCTIONED, cnt(LEAVE_SANCTIONED)]] : []),   // older "Leave sanctioned" records
+    ["Leave", cnt("Leave")], ["Absent", cnt("Absent")], ["Holiday", cnt("Holiday")],
+  ];
   const unmarked = active.length * dates.length -
     active.reduce((n, e) => n + dates.filter((d) => rec(e, d)?.status).length, 0);
 
@@ -153,9 +161,9 @@ export default function DayView({ employees }) {
       {tooLong && <div className="msg error">Please pick a range of up to {MAX_DAYS} days.</div>}
       <div className="stats">
         {summary.map(([s, n]) => (
-          <div key={s} className={`stat ${{ Present: "present", "Half day": "half", "HD Leave": "half", LS: "leave", Leave: "leave", Absent: "absent", Holiday: "holiday" }[s]}`}>
+          <div key={s} className={`stat ${{ Present: "present", "Half day": "half", "HD Leave": "half", LS: "leave", CL: "leave", EL: "leave", Leave: "leave", Absent: "absent", Holiday: "holiday" }[s]}`}>
             <div className="label">{s === "Present" && showLs ? "P + LS" : statusLabel(s)}</div>
-            <div className="value">{s === "Present" && showLs ? `${n} + ${cnt(LEAVE_SANCTIONED) + 0.5 * cnt(HD_LEAVE)} = ${n + cnt(LEAVE_SANCTIONED) + 0.5 * cnt(HD_LEAVE)}` : n}</div>
+            <div className="value">{s === "Present" && showLs ? `${n} + ${lsAll + 0.5 * hdAll} = ${n + lsAll + 0.5 * hdAll}` : n}</div>
           </div>
         ))}
         <div className="stat"><div className="label">Not marked yet</div><div className="value">{unmarked}</div></div>

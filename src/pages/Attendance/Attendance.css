@@ -5,7 +5,8 @@
 .seg-btn.on.Present { background: var(--success); color: #fff; }
 .seg-btn.on.Halfday { background: #c98a00; color: #fff; }
 .seg-btn.on.HDLeave { background: #b8860b; color: #fff; }
-.seg-btn.on.LS { background: #3f6f8f; color: #fff; }
+.seg-btn.on.LS, .seg-btn.on.CL, .seg-btn.on.EL { background: #3f6f8f; color: #fff; }
+.seg-btn.on.HDCL, .seg-btn.on.HDEL { background: #b8860b; color: #fff; }
 .seg-btn.on.Leave { background: var(--steel); color: #fff; }
 .seg-btn.on.Absent { background: var(--error); color: #fff; }
 .seg-btn.on.Holiday { background: #6b4fbb; color: #fff; }
@@ -17,7 +18,8 @@ table.grid td.cell { text-align: center; font-weight: 700; }
 td.cell.Present { background: #e6f4ea; color: var(--success); }
 td.cell.Halfday { background: #fff4d6; color: var(--warn); }
 td.cell.HDLeave { background: #fff4d6; color: var(--warn); }
-td.cell.LS { background: #dfe9f2; color: #3f6f8f; }
+td.cell.LS, td.cell.CL, td.cell.EL { background: #dfe9f2; color: #3f6f8f; }
+td.cell.HDCL, td.cell.HDEL { background: #fff4d6; color: var(--warn); }
 td.cell.Leave { background: #e8ecf1; color: var(--steel); }
 td.cell.Absent { background: #fdecea; color: var(--error); }
 td.cell.Holiday { background: #eee9fa; color: #6b4fbb; }

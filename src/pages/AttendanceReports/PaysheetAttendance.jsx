@@ -3,7 +3,7 @@
 // (Sundays and holidays left out; leaves and absents copied from Actual). The rules live in lib/paysheetAttendance.js.
 import { useEffect, useMemo, useState } from "react";
 import { listenEmployees } from "../../lib/employees";
-import { listenAttendanceDetails, STATUS_SHORT, usesLeaveSanctioned } from "../../lib/attendance";
+import { listenAttendanceDetails, STATUS_SHORT, usesLeaveSanctioned, calcStatus } from "../../lib/attendance";
 import { computeRow, DEFAULT_WORKING_DAYS, listenEntries, listenPayrollMonth } from "../../lib/payroll";
 import { buildPaysheetAttendance } from "../../lib/paysheetAttendance";
 import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/dates";
@@ -31,7 +31,7 @@ export default function PaysheetAttendance() {
     if (!month) return undefined;
     const d = datesOfMonth(month);
     const fail = (e) => setError(e.message);
-    const u1 = listenAttendanceDetails(d[0], d[d.length - 1], setMap, fail);
+    const u1 = listenAttendanceDetails(d[0], d[d.length - 1], setMap, fail, { raw: true });
     const u2 = listenEntries(month, setEntries, fail);
     const u3 = listenPayrollMonth(month, setPayroll, fail);
     return () => { u1(); u2(); u3(); };
@@ -52,7 +52,8 @@ export default function PaysheetAttendance() {
     Object.entries(statusMap).forEach(([k, st]) => {
       const id = k.slice(0, k.lastIndexOf("_"));
       const c = (counts[id] = counts[id] || { Present: 0, "Half day": 0, "HD Leave": 0, LS: 0, Holiday: 0, Leave: 0, Absent: 0 });
-      if (st in c) c[st] += 1;
+      const cs = calcStatus(st);   // CL / EL count as LS, HD CL / HD EL as HD Leave
+      if (cs in c) c[cs] += 1;
     });
     return people.map((e) => {
       const actual = {};

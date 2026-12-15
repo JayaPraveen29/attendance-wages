@@ -10,8 +10,9 @@
 //     "Working days" box (e.g. 31 days less 4 Sundays = 27 against 26), the extra absent days show "-" and count for nothing.
 //   LP = working days - P (- leave for Admin / Field staff, same as the Paysheet salary report).
 
-const pval = (st) => (st === "Present" ? 1 : st === "Half day" ? 0.5 : st === "HD Leave" ? 0.5 : 0);
-const isLeave = (st) => st === "Leave" || st === "LS" || st === "HD Leave";
+// CL / EL count as LS, HD CL / HD EL as HD Leave (the cells keep their own name so the report can show CL / EL)
+const norm = (st) => (st === "CL" || st === "EL" ? "LS" : st === "HD CL" || st === "HD EL" ? "HD Leave" : st);
+const pval = (raw) => { const st = norm(raw); return (st === "Present" ? 1 : st === "Half day" ? 0.5 : st === "HD Leave" ? 0.5 : 0); };
 
 // dates: ["YYYY-MM-DD", ...]   actual: { date: status }   targetP: number | null (null = no adjusting, plain copy)
 export function buildPaysheetAttendance({ dates, actual, targetP, workingDays, staff = false }) {
@@ -66,7 +67,7 @@ export function buildPaysheetAttendance({ dates, actual, targetP, workingDays, s
 
   let p = 0, l = 0;
   work.forEach((d) => {
-    const st = cells[d].status;
+    const st = norm(cells[d].status);
     p += pval(st);
     if (st === "LS" || st === "Leave") l += 1; else if (st === "HD Leave") l += 0.5;
   });

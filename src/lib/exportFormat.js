@@ -59,7 +59,7 @@ const FORM25_PLACE = {
 };
 // Abbreviations printed at the bottom of the Form 25 page
 export const FORM25_ABBREVIATIONS =
-  "S - Sunday, P - Present, A - Absent, H - Half Day Present, HL - Half Day Leave, LS - Leave Sanctioned, L - Leave, HD - Holiday, LP - Loss of Pay";
+  "S - Sunday, P - Present, A - Absent, H - Half Day Present, HL - Half Day Leave, LS - Leave Sanctioned, CL - Casual Leave, EL - Earned Leave, HCL - Half Day + CL, HEL - Half Day + EL, L - Leave, HD - Holiday, LP - Loss of Pay";
 export function form25Heading(group, unit, monthText) {
   const g = String(group || "").trim().toUpperCase();
   const c = COMPANY_HEADINGS[g];
