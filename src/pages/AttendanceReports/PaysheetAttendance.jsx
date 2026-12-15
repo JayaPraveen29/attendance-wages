@@ -87,7 +87,7 @@ export default function PaysheetAttendance() {
     return {
       file: `paysheet-attendance-${month}`,
       opts: { title: "Paysheet attendance", monthText: monthLabel(month), group: pick.group || "All", unit: pick.unit || "All",
-        columns, rows: data, orientation: "landscape", compact: true, columnWidths: widths },
+        columns, rows: data, orientation: "landscape", compact: true, columnWidths: widths, form25: true },
     };
   };
   const run = async (fn, ext) => {

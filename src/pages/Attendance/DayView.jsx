@@ -2,7 +2,7 @@
 // Workers and Casuals also get an OT (hours) box. With a range, the status / OT you set is applied to every day in it.
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, STATUSES, HD_LEAVE, LEAVE_SANCTIONED, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
+import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, STATUSES, HD_LEAVE, LEAVE_SANCTIONED, bulkStatusFor, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
 import { todayStr, dayLabel } from "../../lib/dates";
 
 const MAX_DAYS = 62;
@@ -30,7 +30,7 @@ export default function DayView({ employees }) {
   const [otDraft, setOtDraft] = useState({}); // employeeId -> text being typed
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
-  const [lastBulk, setLastBulk] = useState(null); // last "Mark all unmarked ..." action: { status, cells: [[employeeId, date], ...] }, for Undo
+  const [lastBulk, setLastBulk] = useState(null); // last "Mark all unmarked ..." action: { status, cells: [[employeeId, date, statusSet], ...] }, for Undo
 
   const dates = useMemo(() => datesBetween(from, to), [from, to]);
   const tooLong = dates.length > MAX_DAYS;
@@ -79,11 +79,14 @@ export default function DayView({ employees }) {
     const todo = [];
     for (const e of active) for (const d of dates) if (!rec(e, d)?.status) todo.push([e, d]);
     if (!todo.length) return;
-    if (!window.confirm(`Mark ${todo.length} unmarked day(s) as ${status}?`)) return;
+    // Present on a Sunday becomes Holiday for everyone except Workers / Casuals
+    const plan = todo.map(([e, d]) => [e, d, bulkStatusFor(e, d, status)]);
+    const hol = plan.filter(([, , st]) => st !== status).length;
+    if (!window.confirm(`Mark ${plan.length} unmarked day(s) as ${status}?` + (hol ? `\n\n${hol} Sunday(s) will be marked Holiday for non-workers.` : ""))) return;
     setError("");
     try {
-      await Promise.all(todo.map(([e, d]) => setAttendance(e.id, d, status, profile.name)));
-      setLastBulk({ status, cells: todo.map(([e, d]) => [e.id, d]) });
+      await Promise.all(plan.map(([e, d, st]) => setAttendance(e.id, d, st, profile.name)));
+      setLastBulk({ status, cells: plan.map(([e, d, st]) => [e.id, d, st]) });
     }
     catch (e) { setError(e.message); }
   };
@@ -91,7 +94,7 @@ export default function DayView({ employees }) {
   // Undo the last "Mark all unmarked ..." : removes exactly the days it marked (days changed by hand since then are left as they are)
   const undoBulk = async () => {
     if (!lastBulk) return;
-    const cells = lastBulk.cells.filter(([id, d]) => map[`${id}_${d}`]?.status === lastBulk.status);
+    const cells = lastBulk.cells.filter(([id, d, st]) => map[`${id}_${d}`]?.status === st);
     if (!window.confirm(`Undo "Mark all unmarked ${lastBulk.status}"? This removes ${cells.length} day(s).`)) return;
     setError("");
     try { await Promise.all(cells.map(([id, d]) => clearAttendance(id, d))); setLastBulk(null); }

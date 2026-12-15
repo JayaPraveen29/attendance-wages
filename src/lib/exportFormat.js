@@ -50,6 +50,27 @@ export const companyHeading = (group, unit) => {
   return { name: c.name, address: [unitPrefix(unit) + c.line1, ...c.address] };
 };
 
+// Form No. 25 (Muster Roll) heading — used ONLY by the Paysheet attendance export.
+//   Name of factory = company name + " , Unit-N" (when a unit is chosen)
+//   Place / District are picked from the company address: Unit 1 -> Vijayawada, otherwise the Konduru / Krishnaraopalem site.
+const FORM25_PLACE = {
+  SIEC: { place: "A Konduru", district: "NTR" },
+  ST: { place: "Krishnaraopalem", district: "NTR" },
+};
+export function form25Heading(group, unit, monthText) {
+  const g = String(group || "").trim().toUpperCase();
+  const c = COMPANY_HEADINGS[g];
+  const n = (String(unit || "").match(/\d+/) || [""])[0];
+  if (!c) return { factory: "SIEC GROUP", place: "", district: "", monthText };
+  const unit1 = n === "1";
+  return {
+    factory: n ? `${c.name}, Unit-${n}` : c.name,
+    place: unit1 ? "Vijayawada" : FORM25_PLACE[g].place,
+    district: FORM25_PLACE[g].district,
+    monthText,
+  };
+}
+
 // Words under the table in the PDF: left, centre, right.
 export const PDF_SIGNATURES = { left: "Prepared by", center: "Checked by", right: "Authority" };
 

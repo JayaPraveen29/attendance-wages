@@ -1,6 +1,6 @@
 // pages/ManageEmployees/ManageEmployees.jsx — view full details, edit, deactivate/activate, delete
-import { useEffect, useMemo, useState } from "react";
-import { listenEmployees, updateEmployee, setEmployeeActive, deleteEmployee, CASUALS_GROUP, groupOf, isCasualEmp } from "../../lib/employees";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { listenEmployees, updateEmployee, validateEmployee, setEmployeeActive, deleteEmployee, CASUALS_GROUP, groupOf, isCasualEmp } from "../../lib/employees";
 import EmployeeForm from "../../components/EmployeeForm";
 
 const UNITS = ["Unit 1", "Unit 2"];
@@ -26,6 +26,46 @@ function Detail({ label, value }) {
       <div style={detailLabel}>{label}</div>
       <div style={detailValue}>{dash(value)}</div>
     </div>
+  );
+}
+
+// Double-click to edit in place; Enter or clicking away saves, Esc cancels.
+function EditableCell({ value, onSave, type = "text", inputMode, placeholder, children }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const done = useRef(false); // stops Enter + blur from saving twice
+  const start = () => { done.current = false; setDraft(value || ""); setEditing(true); };
+  const finish = (save) => {
+    if (done.current) return;
+    done.current = true;
+    setEditing(false);
+    if (save && draft.trim() !== String(value || "").trim()) onSave(draft.trim());
+  };
+  if (!editing) {
+    return (
+      <td onDoubleClick={start} title="Double-click to edit" style={{ cursor: "text" }}>
+        {children}
+      </td>
+    );
+  }
+  return (
+    <td>
+      <input
+        autoFocus
+        type={type}
+        inputMode={inputMode}
+        placeholder={placeholder}
+        value={draft}
+        onChange={(ev) => setDraft(ev.target.value)}
+        onFocus={(ev) => ev.target.select()}
+        onBlur={() => finish(true)}
+        onKeyDown={(ev) => {
+          if (ev.key === "Enter") finish(true);
+          else if (ev.key === "Escape") finish(false);
+        }}
+        style={{ width: "100%", minWidth: 150, padding: "4px 8px", font: "inherit" }}
+      />
+    </td>
   );
 }
 
@@ -76,6 +116,14 @@ export default function ManageEmployees() {
       );
     });
   }, [employees, search, show, groupFilter, unitFilter, categoryFilter]);
+
+  // save one field (phone / email) straight from the table
+  const saveField = (emp, field, value) => {
+    const next = { ...emp, [field]: value };
+    const err = validateEmployee(next, employees, emp.id);
+    if (err) return setNotice({ type: "error", text: err });
+    run(() => updateEmployee(emp.id, next), `${emp.name}'s ${field === "phone" ? "phone number" : "email"} was updated.`);
+  };
 
   const run = async (fn, okText) => {
     try { await fn(); setNotice({ type: "ok", text: okText }); }
@@ -166,7 +214,7 @@ export default function ManageEmployees() {
         </button>
         <button className="btn small danger" disabled={!selected.length} onClick={removeSelected}>Delete</button>
         <span style={{ color: "var(--text-muted)", fontSize: 14 }}>
-          {selected.length ? `${selected.length} selected` : "Tick a row to use these options"}
+          {selected.length ? `${selected.length} selected` : "Tick a row to use these options · double-click Phone or Email to edit"}
         </span>
       </div>
 
@@ -189,8 +237,8 @@ export default function ManageEmployees() {
                 <td>{dash(e.unit)}</td>
                 <td>{dash(e.category)}</td>
                 <td>{dash(e.designation)}</td>
-                <td>{dash(e.phone)}</td>
-                <td>{e.email}</td>
+                <EditableCell value={e.phone} inputMode="tel" placeholder="Phone" onSave={(v) => saveField(e, "phone", v)}>{dash(e.phone)}</EditableCell>
+                <EditableCell value={e.email} type="email" inputMode="email" placeholder="Email" onSave={(v) => saveField(e, "email", v)}>{e.email || "—"}</EditableCell>
                 <td className="num">{inr(isWorker(e) ? e.actualSalary ?? e.grossSalary : e.grossSalary)}</td>
                 <td className="num">{isWorker(e) ? inr(e.statutorySalary) : "—"}</td>
                 <td className="num">{isWorker(e) ? inr(e.professionalTax) : "—"}</td>

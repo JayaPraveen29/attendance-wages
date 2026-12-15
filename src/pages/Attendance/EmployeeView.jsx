@@ -2,7 +2,7 @@
 // Workers and Casuals also get an OT (hours) box for each day.
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
+import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, bulkStatusFor, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
 import { thisMonth, datesOfMonth, dayLabel, todayStr } from "../../lib/dates";
 
 const MAX_DAYS = 92;
@@ -31,7 +31,7 @@ export default function EmployeeView({ employees }) {
   const [otDraft, setOtDraft] = useState({}); // date -> text being typed
   const [error, setError] = useState("");
   const [busyDate, setBusyDate] = useState(null);
-  const [lastBulk, setLastBulk] = useState(null); // last "Mark all unmarked ..." : { status, empId, dates: [...] }, for Undo
+  const [lastBulk, setLastBulk] = useState(null); // last "Mark all unmarked ..." : { status, empId, dates: [...], sets: { date: statusSet } }, for Undo
 
   const active = useMemo(() => employees.filter((e) => e.active), [employees]);
   const emp = employees.find((e) => e.id === empId);
@@ -91,11 +91,14 @@ export default function EmployeeView({ employees }) {
     if (!emp || tooLong) return;
     const todo = days.filter((d) => !rec(d)?.status);
     if (!todo.length) return;
-    if (!window.confirm(`Mark ${todo.length} unmarked day(s) as ${status}?`)) return;
+    // Present on a Sunday becomes Holiday for everyone except Workers / Casuals
+    const sets = Object.fromEntries(todo.map((d) => [d, bulkStatusFor(emp, d, status)]));
+    const hol = todo.filter((d) => sets[d] !== status).length;
+    if (!window.confirm(`Mark ${todo.length} unmarked day(s) as ${status}?` + (hol ? `\n\n${hol} Sunday(s) will be marked Holiday.` : ""))) return;
     setError("");
     try {
-      await Promise.all(todo.map((d) => setAttendance(emp.id, d, status, profile.name)));
-      setLastBulk({ status, empId: emp.id, dates: todo });
+      await Promise.all(todo.map((d) => setAttendance(emp.id, d, sets[d], profile.name)));
+      setLastBulk({ status, empId: emp.id, dates: todo, sets });
     }
     catch (e) { setError(e.message); }
   };
@@ -103,7 +106,7 @@ export default function EmployeeView({ employees }) {
   // Undo the last "Mark all unmarked ...": removes exactly the days it marked (days changed by hand since then are left as they are)
   const undoBulk = async () => {
     if (!lastBulk || !emp || lastBulk.empId !== emp.id) return;
-    const dates = lastBulk.dates.filter((d) => rec(d)?.status === lastBulk.status);
+    const dates = lastBulk.dates.filter((d) => rec(d)?.status === lastBulk.sets[d]);
     if (!window.confirm(`Undo "Mark all unmarked ${lastBulk.status}"? This removes ${dates.length} day(s).`)) return;
     setError("");
     try { await Promise.all(dates.map((d) => clearAttendance(emp.id, d))); setLastBulk(null); }

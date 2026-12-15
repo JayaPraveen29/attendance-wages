@@ -4,7 +4,7 @@
 //   columns: [{ header, value: (row) => cell }]     rows: array of row objects
 //   The heading above the table comes from lib/exportFormat.js.
 
-import { headingLines, companyHeading, PDF_SIGNATURES, TOTAL_HEADERS, PDF_SKIP_HEADERS } from "./exportFormat";
+import { headingLines, companyHeading, form25Heading, PDF_SIGNATURES, TOTAL_HEADERS, PDF_SKIP_HEADERS } from "./exportFormat";
 
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : Number(v));
 
@@ -32,13 +32,35 @@ const TWO_LINE_HEADERS = { "Paysheet salary": "Paysheet\nsalary", "Total deducti
 const headerText = (h) => TWO_LINE_HEADERS[h] || h;
 
 // ---------- Excel ----------
-export async function makeXlsx({ title, monthText, group, unit, columns, rows, totalHeaders = [] }) {
+export async function makeXlsx({ title, monthText, group, unit, columns, rows, totalHeaders = [], form25 = false }) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Report");
 
   // Company letterhead (SIEC / ST), centred across the table width
-  const company = companyHeading(group, unit);
+  const company = form25 ? null : companyHeading(group, unit);
+  if (form25) {
+    const f = form25Heading(group, unit, monthText);
+    const n = Math.max(2, columns.length), split = Math.ceil(n * 0.6);
+    const centre = (text, font) => {
+      const r = ws.addRow([text]); r.font = font;
+      ws.mergeCells(r.number, 1, r.number, n); r.alignment = { horizontal: "center" };
+    };
+    centre("FORM NO. 25", { bold: true, size: 14 });
+    centre("[Prescribed under Rule 103]", { size: 11 });
+    ws.addRow([]);
+    centre("Muster Roll", { bold: true, size: 14 });
+    ws.addRow([]);
+    const pair = (l, r2) => {
+      const r = ws.addRow([l]); r.font = { bold: true, size: 11 };
+      ws.getCell(r.number, split + 1).value = r2;
+      ws.mergeCells(r.number, 1, r.number, split); ws.mergeCells(r.number, split + 1, r.number, n);
+      ws.getCell(r.number, 1).alignment = { horizontal: "left" }; ws.getCell(r.number, split + 1).alignment = { horizontal: "right" };
+    };
+    pair(`Name of factory : ${f.factory}`, `Place: ${f.place}`);
+    pair(`District: ${f.district}`, `Month: ${f.monthText || ""}`);
+    ws.addRow([]);
+  }
   if (company) {
     [company.name, ...company.address].forEach((line, i) => {
       const r = ws.addRow([line]);
@@ -49,11 +71,13 @@ export async function makeXlsx({ title, monthText, group, unit, columns, rows, t
     ws.addRow([]);
   }
 
-  headingLines({ title, monthText, group, unit }).forEach((line) => {
-    const r = ws.addRow([line]);
-    r.font = { bold: true, size: 13 };
-  });
-  ws.addRow([]);
+  if (!form25) {
+    headingLines({ title, monthText, group, unit }).forEach((line) => {
+      const r = ws.addRow([line]);
+      r.font = { bold: true, size: 13 };
+    });
+    ws.addRow([]);
+  }
 
   const head = ws.addRow(columns.map((c) => headerText(c.header)));
   head.font = { bold: true };
@@ -82,7 +106,7 @@ export async function exportXlsx(opts, filename) {
 export const PDF_LEFT_SPACE_MM = 25;   // empty space on the left  -> table starts further right
 export const PDF_TOP_SPACE_MM = 25;    // empty space at the top   -> on the first page AND on every following page
 // compact: true -> smaller text, tight cell padding and a table only as wide as its content (used for WAGES-ABS, which has many columns)
-export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null, totalHeaders = [] }) {
+export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null, totalHeaders = [], form25 = false }) {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
 
@@ -97,7 +121,11 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
 
   let y = topStart;
   // Company letterhead (SIEC / ST), centred over the table
-  const company = companyHeading(group, unit);
+  const company = form25 ? null : companyHeading(group, unit);
+  // Form 25 heading: space is reserved here, it is drawn after the table (so it lines up with the table's real width)
+  const f25 = form25 ? form25Heading(group, unit, monthText) : null;
+  const f25Top = y;
+  if (form25) y += 32;
   if (company) {
     const cx = (left + pageW - margin) / 2;
     doc.setFont("helvetica", "bold");
@@ -109,7 +137,7 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     company.address.forEach((line) => { doc.text(line, cx, y, { align: "center" }); y += 4.2; });
     y += 4;
   }
-  headingLines({ title, monthText, group, unit }).forEach((line, i) => {
+  if (!form25) headingLines({ title, monthText, group, unit }).forEach((line, i) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(i === 0 ? 14 : 11);
     doc.text(String(line), left, y);
@@ -142,7 +170,25 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   // They line up with the table's real left and right edges (also when the table is "wrap" / compact).
   const tbl = doc.lastAutoTable;
   const tableLeft = left;
-  const tableRight = left + Math.max(90, tbl.columns.reduce((sum, c) => sum + c.width, 0));   // at least 90 mm so the 3 labels never overlap
+  const tableRight = left + Math.max(90, tbl.columns.reduce((sum, c) => sum + c.width, 0));
+  if (f25) {
+    // centred over the table; factory / district on the table's left edge; place / month on its right edge
+    const last = doc.getNumberOfPages(), cx = (tableLeft + tableRight) / 2;
+    let fy = f25Top;
+    doc.setPage(1);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13);
+    doc.text("FORM NO. 25", cx, fy, { align: "center" }); fy += 5;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+    doc.text("[Prescribed under Rule 103]", cx, fy, { align: "center" }); fy += 8;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13);
+    doc.text("Muster Roll", cx, fy, { align: "center" }); fy += 8;
+    doc.setFontSize(10);
+    doc.text(`Name of factory : ${f25.factory}`, tableLeft, fy);
+    doc.text(`Place: ${f25.place}`, tableRight, fy, { align: "right" }); fy += 5;
+    doc.text(`District: ${f25.district}`, tableLeft, fy);
+    doc.text(`Month: ${f25.monthText || ""}`, tableRight, fy, { align: "right" });
+    doc.setPage(last);
+  }   // at least 90 mm so the 3 labels never overlap
   let sy = tbl.finalY + 14;
   if (sy > pageH - 12) { doc.addPage(); sy = PDF_TOP_SPACE_MM + 5; }   // no room left -> next page, still below the top space
   doc.setFont("helvetica", "normal");

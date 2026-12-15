@@ -15,6 +15,11 @@ export const STATUS_BADGE = { Present: "green", "Half day": "amber", "HD Leave":
 // Admin Staff and Field Staff get "Half day" and "Leave sanctioned" buttons that can be ON TOGETHER.
 // Both on = one day stored as "HD Leave": 0.5 counts in P and the other 0.5 in LS (nothing in LP).
 export const HD_LEAVE = "HD Leave";
+
+// "Mark all unmarked Present": a Sunday is kept as Holiday for everyone except Workers / Casuals (they get Present as usual).
+const isWorkerOrCasual = (emp) => emp?.category === "Workers" || emp?.category === "Casuals";
+export const isSundayDate = (date) => { const [y, m, d] = String(date).split("-").map(Number); return new Date(y, m - 1, d).getDay() === 0; };
+export const bulkStatusFor = (emp, date, status) => (status === "Present" && isSundayDate(date) && !isWorkerOrCasual(emp) ? "Holiday" : status);
 export const LEAVE_SANCTIONED = "LS"; // stored value of the "Leave sanctioned" button (paid; shown in the LS column)
 // Older builds may have stored the button text itself; read it as LS.
 const normStatus = (st) => (st === "Leave sanctioned" ? "LS" : st);
