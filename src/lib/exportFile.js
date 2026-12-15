@@ -197,7 +197,27 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     doc.text(`Month: ${f25.monthText || ""}`, tableRight, fy, { align: "right" });
     doc.setPage(last);
   }   // at least 90 mm so the 3 labels never overlap
-  let sy = tbl.finalY + (form25 ? 26 : 14);   // Form 25: extra gap between the table and Prepared by / Checked by / Authority
+  // Form 25: signatures + abbreviations should stay on the same page as the end of the table.
+  // Try the roomy layout first, then tighter gaps / smaller text, and only go to a new page if nothing fits.
+  const F25_LAYOUTS = [
+    { gap: 26, gap2: 12, fs: 9.5, lh: 4.5 },
+    { gap: 18, gap2: 9,  fs: 9,   lh: 4.1 },
+    { gap: 12, gap2: 7,  fs: 8.5, lh: 3.8 },
+    { gap: 8,  gap2: 6,  fs: 8,   lh: 3.5 },
+    { gap: 6,  gap2: 5,  fs: 7.5, lh: 3.2 },
+  ];
+  const bottomLimit = pageH - 8;   // baseline of the last abbreviations line must stay above this
+  let layout = null, abbrLines = [];
+  if (form25) {
+    for (const L of F25_LAYOUTS) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(L.fs);
+      const lines = ["Abbreviations:", ...doc.splitTextToSize(FORM25_ABBREVIATIONS, tableRight - tableLeft)];
+      const bottom = tbl.finalY + L.gap + L.gap2 + (lines.length - 1) * L.lh;
+      if (bottom <= bottomLimit) { layout = L; abbrLines = lines; break; }
+    }
+  }
+  let sy = tbl.finalY + (form25 ? (layout ? layout.gap : 26) : 14);   // Form 25: extra gap between the table and Prepared by / Checked by / Authority
   if (sy > pageH - 12) { doc.addPage(); sy = topSpace + 5; }   // no room left -> next page, still below the top space
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
@@ -206,11 +226,12 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   doc.text(PDF_SIGNATURES.right, tableRight, sy, { align: "right" });
   if (form25) {
     // Abbreviations at the bottom of the page
-    const lines = ["Abbreviations:", ...doc.splitTextToSize(FORM25_ABBREVIATIONS, tableRight - tableLeft)];
-    let ay = sy + 12;
-    if (ay + lines.length * 4.5 > pageH - 8) { doc.addPage(); ay = topSpace + 5; }
-    doc.setFontSize(9.5);
-    lines.forEach((l) => { doc.text(l, tableLeft, ay); ay += 4.5; });
+    const L = layout || F25_LAYOUTS[0];
+    doc.setFontSize(L.fs);
+    const lines = layout ? abbrLines : ["Abbreviations:", ...doc.splitTextToSize(FORM25_ABBREVIATIONS, tableRight - tableLeft)];
+    let ay = sy + L.gap2;
+    if (!layout && ay + (lines.length - 1) * L.lh > bottomLimit) { doc.addPage(); ay = topSpace + 5; }   // last resort, only if even the tightest layout cannot fit
+    lines.forEach((l) => { doc.text(l, tableLeft, ay); ay += L.lh; });
   }
   return doc;
 }
