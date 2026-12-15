@@ -58,7 +58,7 @@ export default function Payslip() {
 
   // Casuals get no payslip: they are left out of the lists, so a person who is listed both as a regular employee and as a casual
   // appears here once (as the regular employee). The Group / Unit / Category dropdowns narrow the Employee name list.
-  const staff = useMemo(() => employees.filter((e) => !isCasualEmp(e) && !isSeparateEmp(e)), [employees]); // Giri / Bihar get no payslip
+  const staff = useMemo(() => employees.filter((e) => e.active && !isCasualEmp(e) && !isSeparateEmp(e)), [employees]); // Giri / Bihar get no payslip
   const shown = useMemo(
     () => staff.filter((e) => matchesFilter(e, filters)).sort((a, b) =>
       String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) || String(a.name ?? "").localeCompare(String(b.name ?? ""))),

@@ -76,7 +76,7 @@ export function useStatutoryData(month) {
     const counts = countsByEmployee(statusMap);
     return employees
       .filter((e) => STATUTORY_CATEGORIES.includes(e.category))
-      .filter((e) => e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean)))
+      .filter((e) => e.active)
       .map((e) => {
         const calc = computeRow({
           employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays,

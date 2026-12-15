@@ -74,16 +74,17 @@ export default function PaysheetAttendance() {
   const exportInfo = () => {
     const dayCols = days.map((d) => ({ header: String(Number(d.slice(8))), value: (r) => r.cells[d] }));
     const columns = [
-      { header: "Emp ID", value: (r) => r.code }, { header: "Name", value: (r) => r.name },
+      { header: "Sl No", value: (r) => r.sno }, { header: "Emp ID", value: (r) => r.code }, { header: "Name", value: (r) => r.name },
       ...dayCols,
-      { header: "P", value: (r) => r.p }, { header: "LP", value: (r) => r.lp },
+      { header: "P", value: (r) => r.p }, { header: "CL", value: (r) => r.cl }, { header: "EL", value: (r) => r.el },
+      { header: "LP", value: (r) => r.lp },
     ];
-    const data = rows.map((r) => {
+    const data = rows.map((r, i) => {
       const cells = {};
       days.forEach((d) => { cells[d] = SHORT[r.cells[d].status] ?? ""; });
-      return { code: r.e.code, name: r.e.name, cells, p: r.p, lp: r.lp };
+      return { sno: i + 1, code: r.e.code, name: r.e.name, cells, p: r.p, cl: r.cl, el: r.el, lp: r.lp };
     });
-    const widths = { "Emp ID": 11, Name: 30, P: 8, LP: 8 };
+    const widths = { "Sl No": 9, "Emp ID": 11, Name: 30, P: 8, CL: 8, EL: 8, LP: 8 };
     days.forEach((d) => { widths[String(Number(d.slice(8)))] = 5.8; });
     return {
       file: `paysheet-attendance-${month}`,
@@ -114,15 +115,17 @@ export default function PaysheetAttendance() {
         <table className="data grid">
           <thead>
             <tr>
+              <th>Sl No</th>
               <th>Emp ID</th>
               <th>Name</th>
               {days.map((d) => <th key={d} className="num">{Number(d.slice(8))}</th>)}
-              <th className="num">P</th><th className="num">LP</th>
+              <th className="num">P</th><th className="num">CL</th><th className="num">EL</th><th className="num">LP</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ e, cells, p, lp }) => (
+            {rows.map(({ e, cells, p, cl, el, lp }, i) => (
               <tr key={e.id}>
+                <td>{i + 1}</td>
                 <td>{e.code}</td>
                 <td>{e.name}</td>
                 {days.map((d) => {
@@ -136,10 +139,12 @@ export default function PaysheetAttendance() {
                   );
                 })}
                 <td className="num">{num(p)}</td>
+                <td className="num">{num(cl)}</td>
+                <td className="num">{num(el)}</td>
                 <td className="num">{num(lp)}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={days.length + 4} className="empty">No employees match. Try a different search or filter.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={days.length + 7} className="empty">No employees match. Try a different search or filter.</td></tr>}
           </tbody>
         </table>
       </div>

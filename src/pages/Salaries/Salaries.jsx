@@ -32,6 +32,9 @@ const paysheetLp = (r, wd) => Math.max(0, wd - paysheetP(r));
 // Admin / Field paysheets: P = days present (attendance), LS = leave sanctioned, LP = working days - P - LS
 // (an "H.d leave sanctioned" day is 0.5 in P and 0.5 in LS, so nothing lands in LP; r.leave already includes that 0.5)
 const staffLp = (r, wd) => Math.max(0, wd - presentDays(r) - r.leave);
+// Admin / Field paysheet columns: P (LS counted as present) | CL | EL | LP.  r.ls holds LS + CL + EL, so plain LS = r.ls - CL - EL.
+// P + CL + EL + LP = working days (LP is the same figure as before).
+const staffP = (r) => presentDays(r) + Math.max(0, (r.ls ?? r.leave) - (r.cl || 0) - (r.el || 0));
 // Paysheet report: total deductions = the EPF + ESI + PT columns shown on that sheet
 // Field paysheet: the ADV typed on that sheet is a deduction too (r.advInDeductions is set only on those rows)
 const paysheetDeductions = (r) => (Number(r.epf) || 0) + (Number(r.esi) || 0) + (Number(r.pt) || 0) + (r.advInDeductions ? Number(r.advance) || 0 : 0);
@@ -152,8 +155,8 @@ const DIRECTOR_CSV_COLUMNS = [
 // Admin / Field paysheet: same as the Paysheet report but P / LS / LP come from attendance
 // withAdv (Field paysheet only): an ADV column is added before EPF
 const STAFF_PAYSHEET_CSV_COLUMNS = (wd, withAdv) => PAYSHEET_CSV_COLUMNS(wd).flatMap((c) =>
-  c.header === "P" ? [{ header: "P", value: (r) => presentDays(r) }]
-    : c.header === "L" ? [{ header: "LS", value: (r) => r.ls ?? r.leave }]
+  c.header === "P" ? [{ header: "P", value: (r) => staffP(r) }]
+    : c.header === "L" ? [{ header: "CL", value: (r) => r.cl || 0 }, { header: "EL", value: (r) => r.el || 0 }]
     : c.header === "LP" ? [{ header: "LP", value: (r) => staffLp(r, wd) }]
     : c.header === "EPF" && withAdv ? [{ header: "ADV", value: (r) => r.advance }, c]
     : [c]);
@@ -208,7 +211,7 @@ export default function Salaries() {
     if (!month) return undefined;
     setDrafts({}); setWdDraft(null); setAdDraft(null);
     const days = datesOfMonth(month);
-    const u1 = listenAttendanceDetails(days[0], days[days.length - 1], setAttMap, fail);
+    const u1 = listenAttendanceDetails(days[0], days[days.length - 1], setAttMap, fail, { raw: true });
     const u2 = listenEntries(month, setEntries, fail);
     const u3 = listenPayrollMonth(month, setPayroll, fail);
     return () => { u1(); u2(); u3(); };
@@ -235,6 +238,19 @@ export default function Salaries() {
     Object.entries(attMap).forEach(([k, v]) => { statusMap[k] = v.status; });
     return countsByEmployee(statusMap);
   }, [attMap]);
+  // Admin / Field paysheet: CL and EL days per employee (a half day + CL = 0.5 CL), auto-filled from Attendance
+  const clElByEmp = useMemo(() => {
+    const out = {};
+    Object.entries(attMap).forEach(([k, v]) => {
+      const st = v.status;
+      const add = st === "CL" ? [1, 0] : st === "EL" ? [0, 1] : st === "HD CL" ? [0.5, 0] : st === "HD EL" ? [0, 0.5] : null;
+      if (!add) return;
+      const id = k.slice(0, k.lastIndexOf("_"));
+      const t = (out[id] = out[id] || { cl: 0, el: 0 });
+      t.cl += add[0]; t.el += add[1];
+    });
+    return out;
+  }, [attMap]);
   // OT hours come from the Attendance page: total of the month's daily OT per employee
   const otByEmp = useMemo(() => {
     const out = {};
@@ -256,7 +272,7 @@ export default function Salaries() {
   const rows = useMemo(() => {
     return employees
       .filter((e) => e.category === staffCategory)
-      .filter((e) => e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean)))
+      .filter((e) => e.active)
       .map((e) => {
         const args = { employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } };
         const paysheet = computeRow({ ...args, epfOn: "payable" }); // the paysheet figures: EPF on Salary payable in every report (Admin and Field paysheets included)
@@ -270,10 +286,11 @@ export default function Salaries() {
           bank: paysheet.bank, net: paysheet.net, totalDeductions: paysheet.totalDeductions,
         };
       })
+      .map((r) => (isStaffReport ? { ...r, cl: clElByEmp[r.employeeId]?.cl || 0, el: clElByEmp[r.employeeId]?.el || 0 } : r))
       // a person whose Total is 0 (nothing earned, no salary payable, no advance) is not listed in the report
       .filter((r) => !(r.totalEarnings === 0 && !(r.bankGross > 0) && !(Number(r.advance) > 0)))
       .sort(byCode);
-  }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, isField, report]);
+  }, [employees, counts, clElByEmp, isStaffReport, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, isField, report]);
 
   const total = (k) => sumRows(rows, k);
 
@@ -285,7 +302,7 @@ export default function Salaries() {
   //            (day rate = Rate, or Rate / 30 when the Rate is a monthly salary)
   const casualRows = useMemo(() => (
     employees
-      .filter((e) => (separateGroup || e.category === "Casuals") && (e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean))))
+      .filter((e) => (separateGroup || e.category === "Casuals") && e.active)
       .sort(byCode)
       .map((e, i) => {
         const c = counts[e.id] || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };
@@ -757,7 +774,7 @@ export default function Salaries() {
           <thead>
             <tr>
               <th>Emp ID</th><th>Name</th>
-              <th className="num">P</th><th className="num">{isStaffReport ? "LS" : "L"}</th><th className="num">LP</th>
+              <th className="num">P</th>{isStaffReport ? <><th className="num">CL</th><th className="num">EL</th></> : <th className="num">L</th>}<th className="num">LP</th>
               <th className="num">Paysheet<br />salary</th><th className="num">Salary payable</th>
               {isField && <th className="num">ADV</th>}
               <th className="num">EPF</th><th className="num">ESI</th><th className="num">PT</th>
@@ -769,8 +786,8 @@ export default function Salaries() {
             {rows.map((r) => (
               <tr key={r.employeeId}>
                 <td>{r.code}</td><td>{r.name}</td>
-                <td className="num">{isStaffReport ? presentDays(r) : <DaysCell value={paysheetP(r)} manual={r.bankDaysOverridden} onSave={(n) => savePaysheetP(r.employeeId, n)} />}</td>
-                <td className="num">{isStaffReport ? (r.ls ?? r.leave) : 0}</td>
+                <td className="num">{isStaffReport ? staffP(r) : <DaysCell value={paysheetP(r)} manual={r.bankDaysOverridden} onSave={(n) => savePaysheetP(r.employeeId, n)} />}</td>
+                {isStaffReport ? <><td className="num">{r.cl || 0}</td><td className="num">{r.el || 0}</td></> : <td className="num">0</td>}
                 <td className="num">{isStaffReport ? staffLp(r, workingDays) : paysheetLp(r, workingDays)}</td>
                 <td className="num">{inr(r.paysheetSalary)}</td>
                 <td className="num">{inr(r.bankGross)}</td>
@@ -782,13 +799,13 @@ export default function Salaries() {
                 <td className="num"><strong>{inr(r.bank ?? r.net)}</strong></td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={isField ? 12 : 11} className="empty">No employees to show for this month yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={(isField ? 12 : 11) + (isStaffReport ? 1 : 0)} className="empty">No employees to show for this month yet.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
               <tr>
                 <td colSpan={2}>Total ({rows.length})</td>
-                <td colSpan={3}></td>
+                <td colSpan={isStaffReport ? 4 : 3}></td>
                 <td className="num">{inr(total("paysheetSalary"))}</td>
                 <td className="num">{inr(total("bankGross"))}</td>
                 {isField && <td className="num">{inr(total("advance"))}</td>}

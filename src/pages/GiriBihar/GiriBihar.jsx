@@ -261,7 +261,7 @@ export default function Salaries() {
   const rows = useMemo(() => {
     return employees
       .filter((e) => e.category === staffCategory)
-      .filter((e) => e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean)))
+      .filter((e) => e.active)
       .map((e) => {
         const args = { employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } };
         const paysheet = computeRow({ ...args, epfOn: "payable" }); // the paysheet figures: EPF on Salary payable in every report (Admin and Field paysheets included)
@@ -290,7 +290,7 @@ export default function Salaries() {
   //            (day rate = Rate, or Rate / 30 when the Rate is a monthly salary)
   const casualRows = useMemo(() => (
     employees
-      .filter((e) => (separateGroup || e.category === "Casuals") && (e.active || (counts[e.id] && Object.values(counts[e.id]).some(Boolean))))
+      .filter((e) => (separateGroup || e.category === "Casuals") && e.active)
       .sort(byCode)
       .map((e, i) => {
         const c = counts[e.id] || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };

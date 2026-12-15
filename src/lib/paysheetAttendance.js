@@ -8,7 +8,9 @@
 //       less P needed -> Present / Half days (latest first) become Absent
 //   - Any working day still unmarked becomes Absent. If the month has more working days than the
 //     "Working days" box (e.g. 31 days less 4 Sundays = 27 against 26), the extra absent days show "-" and count for nothing.
-//   LP = working days - P (- leave for Admin / Field staff, same as the Paysheet salary report).
+//   Totals (muster roll): P = Present + Half day + LS (leave sanctioned is counted as present),
+//   CL / EL = casual / earned leave days (own columns),  LP = working days - P - CL - EL (- plain Leave for Admin / Field staff).
+//   A half-day leave (HD Leave / HD CL / HD EL) is 0.5 in P plus 0.5 in LS (P) / CL / EL.
 
 // CL / EL count as LS, HD CL / HD EL as HD Leave (the cells keep their own name so the report can show CL / EL)
 const norm = (st) => (st === "CL" || st === "EL" ? "LS" : st === "HD CL" || st === "HD EL" ? "HD Leave" : st);
@@ -65,12 +67,18 @@ export function buildPaysheetAttendance({ dates, actual, targetP, workingDays, s
     }
   }
 
-  let p = 0, l = 0;
+  let p = 0, cl = 0, el = 0, l = 0;
   work.forEach((d) => {
-    const st = norm(cells[d].status);
-    p += pval(st);
-    if (st === "LS" || st === "Leave") l += 1; else if (st === "HD Leave") l += 0.5;
+    const st = cells[d].status;   // raw status, so CL and EL stay apart
+    if (st === "Present") p += 1;
+    else if (st === "Half day") p += 0.5;
+    else if (st === "LS" || st === "HD Leave") p += 1;      // LS counts as present (HD Leave = 0.5 present + 0.5 LS)
+    else if (st === "CL") cl += 1;
+    else if (st === "EL") el += 1;
+    else if (st === "HD CL") { p += 0.5; cl += 0.5; }
+    else if (st === "HD EL") { p += 0.5; el += 0.5; }
+    else if (st === "Leave") l += 1;
   });
-  const lp = Math.max(0, workingDays - p - (staff ? l : 0));
-  return { cells, p, l, lp };
+  const lp = Math.max(0, workingDays - p - cl - el - (staff ? l : 0));
+  return { cells, p, cl, el, l, lp };
 }
