@@ -66,7 +66,7 @@ export default function MyAttendance({ employees }) {
       </div>
       {month && (
         <p className="sub">
-          {monthLabel(month)} — Present {counts.Present} · Half day {counts["Half day"]} · H.d leave sanctioned {counts["HD Leave"] || 0} · CL {clDays} · EL {elDays} · Leave sanctioned (older) {rawCount("LS")} · Leave {counts.Leave} · Absent {counts.Absent}
+          {monthLabel(month)} — Present {counts.Present} · Half day {counts["Half day"]} · H.d leave sanctioned {counts["HD Leave"] || 0} · CL {clDays} · EL {elDays} · Leave sanctioned {rawCount("LS")} · Leave {counts.Leave} · Absent {counts.Absent}
         </p>
       )}
       <div className="table-wrap">

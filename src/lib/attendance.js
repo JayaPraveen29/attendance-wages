@@ -29,9 +29,14 @@ export const LEAVE_SANCTIONED = "LS"; // stored value of the "Leave sanctioned" 
 // Older builds may have stored the button text itself; read it as LS.
 const normStatus = (st) => (st === "Leave sanctioned" ? "LS" : st);
 export const LS_CATEGORIES = ["Admin Staff", "Field Staff"];
-export const usesLeaveSanctioned = (emp) => LS_CATEGORIES.includes(emp?.category);
+export const usesLeaveSanctioned = (emp) => LS_CATEGORIES.includes(emp?.category);   // payroll rules: unchanged, Admin / Field staff only
+// Attendance buttons (Half day, CL, EL, Leave sanctioned): Admin Staff, Field Staff and Directors.
+// Directors only get the buttons; their pay is still worked out the way it was.
+export const LS_BUTTON_CATEGORIES = [...LS_CATEGORIES, "Directors"];
+export const hasLeaveButtons = (emp) => LS_BUTTON_CATEGORIES.includes(emp?.category);
+// CL and EL stay as they are; the Leave sanctioned (LS) button comes right after Leave.
 export const statusesFor = (emp) =>
-  usesLeaveSanctioned(emp) ? ["Present", "Half day", CL, EL, "Leave", "Absent", "Holiday"] : STATUSES;
+  hasLeaveButtons(emp) ? ["Present", "Half day", CL, EL, "Leave", LEAVE_SANCTIONED, "Absent", "Holiday"] : STATUSES;
 
 // Is this button lit for the stored status? Half day and Leave sanctioned both light up for "HD Leave".
 export const isStatusOn = (cur, button) =>
@@ -47,7 +52,13 @@ export const isStatusOn = (cur, button) =>
 //   CL + click Half day -> HD CL     Half day + click CL -> HD CL     HD CL + click Half day -> CL     HD CL + click CL -> Half day
 //   EL: the same with EL / HD EL.     HD CL + click EL -> HD EL (the leave kind is switched)
 export const nextStatus = (cur, clicked, emp) => {
-  if (!usesLeaveSanctioned(emp)) return clicked;
+  if (!hasLeaveButtons(emp)) return clicked;
+  if (clicked === LEAVE_SANCTIONED) {
+    if (cur === "Half day") return HD_LEAVE;
+    if (cur === HD_LEAVE) return "Half day";
+    if (cur === HD_CL || cur === HD_EL) return HD_LEAVE;   // the leave kind is switched to plain Leave sanctioned
+    return clicked;
+  }
   if (clicked === "Half day") {
     if (cur === CL) return HD_CL;
     if (cur === EL) return HD_EL;

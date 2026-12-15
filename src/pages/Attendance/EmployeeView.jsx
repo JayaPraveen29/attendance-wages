@@ -2,7 +2,7 @@
 // Workers and Casuals also get an OT (hours) box for each day.
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, bulkStatusFor, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
+import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, bulkStatusFor, statusesFor, statusLabel, hasLeaveButtons, isStatusOn, nextStatus } from "../../lib/attendance";
 import { thisMonth, datesOfMonth, dayLabel, todayStr } from "../../lib/dates";
 
 const MAX_DAYS = 92;
@@ -67,7 +67,7 @@ export default function EmployeeView({ employees }) {
   // "P + LS" card: P = Present + half of each Half day; LS = Leave sanctioned + half of each H.d leave sanctioned
   const pOnly = pDays; // Present + half of each Half day + the present half of each H.d leave sanctioned
   const lsPart = lsAll + 0.5 * hdAll;
-  const lpDays = Math.max(0, (days.length - counts.Holiday) - pDays - (usesLeaveSanctioned(emp) ? lsAll : counts.Leave + lsAll) - 0.5 * hdAll);
+  const lpDays = Math.max(0, (days.length - counts.Holiday) - pDays - (hasLeaveButtons(emp) ? lsAll : counts.Leave + lsAll) - 0.5 * hdAll);
   const today = todayStr();
 
   // From can never be after To
@@ -161,12 +161,12 @@ export default function EmployeeView({ employees }) {
             {days.length > 0 && !tooLong && <> — {dayLabel(days[0])}{days.length > 1 && <> to {dayLabel(days[days.length - 1])}</>} · {days.length} day{days.length > 1 ? "s" : ""}</>}
           </p>
           <div className="stats">
-            <div className="stat present"><div className="label">{usesLeaveSanctioned(emp) ? "P + LS" : "Present"}</div><div className="value">{usesLeaveSanctioned(emp) ? `${pOnly} + ${lsPart} = ${pOnly + lsPart}` : pDays}</div></div>
+            <div className="stat present"><div className="label">{hasLeaveButtons(emp) ? "P + LS" : "Present"}</div><div className="value">{hasLeaveButtons(emp) ? `${pOnly} + ${lsPart} = ${pOnly + lsPart}` : pDays}</div></div>
             <div className="stat half"><div className="label">Half day</div><div className="value">{counts["Half day"]}</div></div>
-            {usesLeaveSanctioned(emp) && <div className="stat half"><div className="label">H.d leave sanctioned</div><div className="value">{hdAll}</div></div>}
-            {usesLeaveSanctioned(emp) && <div className="stat leave"><div className="label">CL</div><div className="value">{clDays}</div></div>}
-            {usesLeaveSanctioned(emp) && <div className="stat leave"><div className="label">EL</div><div className="value">{elDays}</div></div>}
-            {usesLeaveSanctioned(emp) && counts.LS > 0 && <div className="stat leave"><div className="label">Leave sanctioned</div><div className="value">{counts.LS}</div></div>}
+            {hasLeaveButtons(emp) && <div className="stat half"><div className="label">H.d leave sanctioned</div><div className="value">{hdAll}</div></div>}
+            {hasLeaveButtons(emp) && <div className="stat leave"><div className="label">CL</div><div className="value">{clDays}</div></div>}
+            {hasLeaveButtons(emp) && <div className="stat leave"><div className="label">EL</div><div className="value">{elDays}</div></div>}
+            {hasLeaveButtons(emp) && counts.LS > 0 && <div className="stat leave"><div className="label">Leave sanctioned</div><div className="value">{counts.LS}</div></div>}
             <div className="stat leave"><div className="label">Leave</div><div className="value">{counts.Leave}</div></div>
             <div className="stat absent"><div className="label">Absent</div><div className="value">{counts.Absent}</div></div>
             <div className="stat absent"><div className="label">LP</div><div className="value">{lpDays}</div></div>

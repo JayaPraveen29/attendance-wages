@@ -2,7 +2,7 @@
 // Workers and Casuals also get an OT (hours) box. With a range, the status / OT you set is applied to every day in it.
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, STATUSES, HD_LEAVE, LEAVE_SANCTIONED, CL, EL, HD_CL, HD_EL, bulkStatusFor, statusesFor, statusLabel, usesLeaveSanctioned, isStatusOn, nextStatus } from "../../lib/attendance";
+import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, STATUSES, HD_LEAVE, LEAVE_SANCTIONED, CL, EL, HD_CL, HD_EL, bulkStatusFor, statusesFor, statusLabel, hasLeaveButtons, isStatusOn, nextStatus } from "../../lib/attendance";
 import { todayStr, dayLabel } from "../../lib/dates";
 
 const MAX_DAYS = 62;
@@ -122,7 +122,7 @@ export default function DayView({ employees }) {
   const hdAll = cnt(HD_LEAVE) + cnt(HD_CL) + cnt(HD_EL);                 // H.d leave sanctioned days (any kind)
   const lsAll = cnt(LEAVE_SANCTIONED) + cnt(CL) + cnt(EL);               // full leave sanctioned days (LS, CL, EL)
   const clDays = cnt(CL) + 0.5 * cnt(HD_CL), elDays = cnt(EL) + 0.5 * cnt(HD_EL);   // CL / EL cards include their half days
-  const showLs = active.some(usesLeaveSanctioned); // Admin / Field staff: Present card reads "P + LS", and CL / EL cards show
+  const showLs = active.some(hasLeaveButtons); // Admin / Field staff: Present card reads "P + LS", and CL / EL cards show
   // Present also gets 0.5 for every Half day and every H.d leave sanctioned day
   const summary = [
     ["Present", cnt("Present") + 0.5 * cnt("Half day") + 0.5 * hdAll],
