@@ -183,18 +183,13 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
     }
   };
 
-  // Employee ID already used: shown at the top as soon as the ID is typed (not only after clicking the Add button)
-  const typedCode = (f.code || "").trim().toUpperCase();
-  const idError = typedCode && existing.some((x) => x.id !== exceptId && (x.code || "").toUpperCase() === typedCode)
-    ? `Employee code ${typedCode} is already used.` : "";
-  const topError = idError || error;
+  const topError = error;
 
   return (
     <form onSubmit={submit} className="emp-form">
       {topError && <div className="msg error" style={{ position: "sticky", top: 0, zIndex: 5 }}>{topError}</div>}
 
       <div className="form-grid">
-        <label className="field">Employee ID *<input value={f.code} onChange={set("code")} style={idError ? { borderColor: "var(--danger, #c0392b)" } : undefined} /></label>
         <label className="field">Name *<input value={f.name} onChange={set("name")} /></label>
         <label className="field">Gender
           <select value={f.gender} onChange={set("gender")}>

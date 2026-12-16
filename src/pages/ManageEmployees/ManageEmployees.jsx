@@ -102,8 +102,7 @@ export default function ManageEmployees() {
     const q = search.trim().toLowerCase();
     return employees
       .slice()
-      // sort by Employee ID in natural order: 1, 2, 3 ... 10 (not 1, 10, 2)
-      .sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), undefined, { numeric: true, sensitivity: "base" }))
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }))
       .filter((e) => {
       if (show === "active" && !e.active) return false;
       if (show === "inactive" && e.active) return false;
@@ -112,7 +111,7 @@ export default function ManageEmployees() {
       if (!casualsGroup && categoryFilter !== "all" && e.category !== categoryFilter) return false;
       return (
         !q ||
-        [e.name, e.code, e.email, groupOf(e), e.unit, e.category, e.designation, e.phone].some((v) => (v || "").toLowerCase().includes(q))
+        [e.name, e.email, groupOf(e), e.unit, e.category, e.designation, e.phone].some((v) => (v || "").toLowerCase().includes(q))
       );
     });
   }, [employees, search, show, groupFilter, unitFilter, categoryFilter]);
@@ -223,15 +222,15 @@ export default function ManageEmployees() {
           <thead>
             <tr>
               <th style={{ width: 36 }}></th>
-              <th>Employee ID</th><th>Name</th><th>Group</th><th>Unit</th><th>Category</th><th>Designation</th><th>Phone</th><th>Email</th>
+              <th>S.No</th><th>Name</th><th>Group</th><th>Unit</th><th>Category</th><th>Designation</th><th>Phone</th><th>Email</th>
               <th className="num">Salary ₹</th><th className="num">Paysheet ₹</th><th className="num">PT ₹</th><th>EPF</th><th>ESI</th><th>OT</th><th>Status</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((e) => (
+            {rows.map((e, i) => (
               <tr key={e.id} style={selectedIds.includes(e.id) ? { background: "#eef5f1" } : undefined}>
                 <td><input type="checkbox" checked={selectedIds.includes(e.id)} onChange={() => toggle(e.id)} aria-label={`Select ${e.name}`} /></td>
-                <td>{e.code}</td>
+                <td>{i + 1}</td>
                 <td><strong>{e.name}</strong></td>
                 <td>{dash(groupOf(e))}</td>
                 <td>{dash(e.unit)}</td>
@@ -260,7 +259,7 @@ export default function ManageEmployees() {
               <div>
                 <h2 style={{ margin: 0 }}>{viewed.name}</h2>
                 <div style={{ color: "var(--text-muted)", marginTop: 2 }}>
-                  {viewed.code} · <span className={`badge ${viewed.active ? "green" : "grey"}`}>{viewed.active ? "Active" : "Inactive"}</span>
+                  <span className={`badge ${viewed.active ? "green" : "grey"}`}>{viewed.active ? "Active" : "Inactive"}</span>
                 </div>
               </div>
               <button className="btn small secondary" onClick={() => setViewing(null)}>Close</button>
@@ -275,7 +274,6 @@ export default function ManageEmployees() {
             </Section>
 
             <Section title="Employment">
-              <Detail label="Employee ID" value={viewed.code} />
               <Detail label="Group" value={groupOf(viewed)} />
               <Detail label="Unit" value={viewed.unit} />
               <Detail label="Category" value={viewed.category} />

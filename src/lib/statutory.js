@@ -39,8 +39,7 @@ const ROMAN = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V" };
 export const unitRoman = (unit) => { const n = String(unit || "").match(/\d+/); return n ? (ROMAN[Number(n[0])] || n[0]) : ""; };
 
 const STATUTORY_CATEGORIES = ["Workers", "Admin Staff", "Field Staff"];
-const byCode = (a, b) =>
-  String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) ||
+const byName = (a, b) =>
   String(a.name ?? "").localeCompare(String(b.name ?? ""));
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const sum = (rows, k) => r2(rows.reduce((t, r) => t + (Number(r[k]) || 0), 0));
@@ -109,9 +108,9 @@ export function buildEpf(calcs, month, entries = {}) {
       const above58 = e.epfAbove58 === true;   // the tick alone decides (the date of birth is not needed)
       const fpf833 = fpfExempt || above58 ? 0 : Math.round(epfSalary * FPF_RATE);
       const typed = manualDays(entries[e.id], "epfDays");
-      return { id: e.id, code: e.code, name: e.name, uan: e.uan || "", salary, payable: calc.bankGross || 0, epfSalary, epf12, fpf833, fpf367: above58 ? epf12 : epf12 - fpf833, days: typed ?? lpDays, daysManual: typed !== null, fpfExempt, above58 };
+      return { id: e.id, name: e.name, uan: e.uan || "", salary, payable: calc.bankGross || 0, epfSalary, epf12, fpf833, fpf367: above58 ? epf12 : epf12 - fpf833, days: typed ?? lpDays, daysManual: typed !== null, fpfExempt, above58 };
     })
-    .sort(byCode)
+    .sort(byName)
     .map((r, i) => ({ ...r, sno: i + 1 }));
   const t = { salary: sum(rows, "salary"), payable: sum(rows, "payable"), epfSalary: sum(rows, "epfSalary"), epf12: sum(rows, "epf12"), fpf833: sum(rows, "fpf833"), fpf367: sum(rows, "fpf367") };
   const pensionBase = r2(rows.filter((r) => !r.fpfExempt && !r.above58).reduce((s, r) => s + r.epfSalary, 0));
@@ -128,9 +127,9 @@ export function buildEsi(calcs, entries = {}) {
     .filter(({ calc, employee: e }) => e.esi === true && !calc.pastAge && calc.paysheetSalary <= ESI_PAYSHEET_LIMIT)
     .map(({ calc, employee: e, paidDays }) => {
       const typed = manualDays(entries[e.id], "esiDays");
-      return { id: e.id, code: e.code, name: e.name, esiNo: e.esiNo || "", salary: calc.bankGross || 0, esi: calc.esi || 0, days: typed ?? paidDays, daysManual: typed !== null };
+      return { id: e.id, name: e.name, esiNo: e.esiNo || "", salary: calc.bankGross || 0, esi: calc.esi || 0, days: typed ?? paidDays, daysManual: typed !== null };
     })
-    .sort(byCode)
+    .sort(byName)
     .map((r, i) => ({ ...r, sno: i + 1 }));
   const salary = sum(rows, "salary");
   const esi = sum(rows, "esi");
@@ -146,10 +145,10 @@ export function buildPt(calcs) {
   const rows = calcs
     .map(({ calc, employee: e, paidDays }) => {
       const salary = calc.paysheetSalary || 0;
-      return { id: e.id, code: e.code, name: e.name, salary, pt: e.ptApplicable === true && (calc.bankGross || 0) > 0 ? ptForSalary(salary) : 0 };
+      return { id: e.id, name: e.name, salary, pt: e.ptApplicable === true && (calc.bankGross || 0) > 0 ? ptForSalary(salary) : 0 };
     })
     .filter((r) => r.pt > 0)
-    .sort(byCode)
+    .sort(byName)
     .map((r, i) => ({ ...r, sno: i + 1 }));
   return { rows, totals: { salary: sum(rows, "salary"), pt: sum(rows, "pt") } };
 }

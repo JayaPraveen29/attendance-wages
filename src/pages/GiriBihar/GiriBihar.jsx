@@ -36,14 +36,12 @@ const staffLp = (r, wd) => Math.max(0, wd - presentDays(r) - r.leave);
 // Field paysheet: the ADV typed on that sheet is a deduction too (r.advInDeductions is set only on those rows)
 const paysheetDeductions = (r) => (Number(r.epf) || 0) + (Number(r.esi) || 0) + (Number(r.pt) || 0) + (r.advInDeductions ? Number(r.advance) || 0 : 0);
 
-// Sort by Emp ID (numeric when possible), then name
-const byCode = (a, b) =>
-  String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) ||
+// Sort by name
+const byName = (a, b) =>
   String(a.name ?? "").localeCompare(String(b.name ?? ""));
 
 const CSV_COLUMNS = (days) => [
   { header: "S.No", value: (r) => r.sno },
-  { header: "Emp ID", value: (r) => r.code },
   { header: "Name", value: (r) => r.name },
   { header: "P", value: (r) => presentDays(r) },
   { header: "L", value: (r) => r.leave },
@@ -70,7 +68,6 @@ const CSV_COLUMNS = (days) => [
 //   Amount      = Paysheet per day x bank days (= Salary payable)           Total deductions = EPF + ESI + PT
 const ABS_CSV_COLUMNS = (days, wd) => [
   { header: "S.No", value: (r) => r.sno },
-  { header: "Emp ID", value: (r) => r.code },
   { header: "Name", value: (r) => r.name },
   { header: "P", value: (r) => presentDays(r) },
   { header: "L", value: (r) => r.leave },
@@ -164,7 +161,6 @@ const STAFF_PAYSHEET_CSV_COLUMNS = (wd, withAdv) => PAYSHEET_CSV_COLUMNS(wd).fla
 
 const PAYSHEET_CSV_COLUMNS = (wd) => [
   { header: "S.No", value: (r) => r.sno },
-  { header: "Emp ID", value: (r) => r.code },
   { header: "Name", value: (r) => r.name },
   { header: "P", value: (r) => paysheetP(r) },
   { header: "L", value: () => 0 },
@@ -277,7 +273,7 @@ export default function Salaries() {
       })
       // a person whose Total is 0 (nothing earned, no salary payable, no advance) is not listed in the report
       .filter((r) => !(r.totalEarnings === 0 && !(r.bankGross > 0) && !(Number(r.advance) > 0)))
-      .sort(byCode);
+      .sort(byName);
   }, [employees, counts, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, isField, report]);
 
   const total = (k) => sumRows(rows, k);
@@ -291,7 +287,7 @@ export default function Salaries() {
   const casualRows = useMemo(() => (
     employees
       .filter((e) => (separateGroup || e.category === "Casuals") && e.active)
-      .sort(byCode)
+      .sort(byName)
       .map((e, i) => {
         const c = counts[e.id] || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };
         const m = { ...(entries[e.id] || {}), ...(drafts[e.id] || {}) };
@@ -328,7 +324,7 @@ export default function Salaries() {
   const directorRows = useMemo(() => (
     employees
       .filter((e) => e.category === "Directors" && e.active)
-      .sort(byCode)
+      .sort(byName)
       .map((e, i) => {
         const m = { ...(entries[e.id] || {}), ...(drafts[e.id] || {}) };
         return { employeeId: e.id, sno: i + 1, name: e.name, income: Number(e.grossSalary) || 0, tds: Number(m.tds) || 0, others: Number(m.others) || 0 };
@@ -639,14 +635,14 @@ export default function Salaries() {
         <table className="data pay abs frz frz-abs">
           <thead>
             <tr className="grp">
-              <th colSpan={3}>Employee details</th>
+              <th colSpan={2}>Employee details</th>
               <th colSpan={8} className="num">Actual</th>
               <th colSpan={4} className="num">Paysheet</th>
               <th colSpan={5} className="num">Deductions</th>
               <th colSpan={2} className="num">Payment</th>
             </tr>
             <tr>
-              <th>No.</th><th>Emp ID</th><th>Name</th>
+              <th>No.</th><th>Name</th>
               <th className="num">P</th><th className="num">L</th><th className="num">LP</th>
               <th className="num">Salary</th><th className="num">Days Amt</th>
               <th className="num">OT HRS</th><th className="num">OT AMT</th><th className="num">Total</th>
@@ -658,7 +654,7 @@ export default function Salaries() {
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.employeeId}>
-                <td>{i + 1}</td><td>{r.code}</td><td>{r.name}</td>
+                <td>{i + 1}</td><td>{r.name}</td>
                 <td className="num">{presentDays(r)}</td>
                 <td className="num">{r.leave}</td>
                 <td className="num">{lpDays(r, actualDays)}</td>
@@ -680,12 +676,12 @@ export default function Salaries() {
                 <td className="num">{inr(r.cash ?? 0)}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={22} className="empty">No employees to show for this month yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={21} className="empty">No employees to show for this month yet.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={3}>Total ({rows.length})</td>
+                <td colSpan={2}>Total ({rows.length})</td>
                 <td colSpan={3}></td>
                 <td className="num">{inr(total("gross"))}</td>
                 <td className="num">{inr(total("earned"))}</td>
@@ -713,7 +709,7 @@ export default function Salaries() {
         <table className="data pay frz frz-id">
           <thead>
             <tr>
-              <th>Emp ID</th><th>Name</th>
+              <th>S.No</th><th>Name</th>
               <th className="num">P</th><th className="num">L</th><th className="num">LP</th>
               <th className="num">Salary</th><th className="num">Days Amt</th>
               <th className="num">OT HRS</th><th className="num">OT AMT</th>
@@ -723,9 +719,9 @@ export default function Salaries() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <tr key={r.employeeId}>
-                <td>{r.code}</td><td>{r.name}</td>
+                <td>{i + 1}</td><td>{r.name}</td>
                 <td className="num">{presentDays(r)}</td>
                 <td className="num">{r.leave}</td>
                 <td className="num">{lpDays(r, actualDays)}</td>
@@ -770,7 +766,7 @@ export default function Salaries() {
         <table className="data pay frz frz-id">
           <thead>
             <tr>
-              <th>Emp ID</th><th>Name</th>
+              <th>S.No</th><th>Name</th>
               <th className="num">P</th><th className="num">{isStaffReport ? "LS" : "L"}</th><th className="num">LP</th>
               <th className="num">Paysheet<br />salary</th><th className="num">Salary payable</th>
               {isField && <th className="num">ADV</th>}
@@ -780,9 +776,9 @@ export default function Salaries() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <tr key={r.employeeId}>
-                <td>{r.code}</td><td>{r.name}</td>
+                <td>{i + 1}</td><td>{r.name}</td>
                 <td className="num">{isStaffReport ? presentDays(r) : <DaysCell value={paysheetP(r)} manual={r.bankDaysOverridden} onSave={(n) => savePaysheetP(r.employeeId, n)} />}</td>
                 <td className="num">{isStaffReport ? (r.ls ?? r.leave) : 0}</td>
                 <td className="num">{isStaffReport ? staffLp(r, workingDays) : paysheetLp(r, workingDays)}</td>

@@ -61,7 +61,7 @@ export default function Payslip() {
   const staff = useMemo(() => employees.filter((e) => e.active && !isCasualEmp(e) && !isSeparateEmp(e)), [employees]); // Giri / Bihar get no payslip
   const shown = useMemo(
     () => staff.filter((e) => matchesFilter(e, filters)).sort((a, b) =>
-      String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) || String(a.name ?? "").localeCompare(String(b.name ?? ""))),
+      String(a.name ?? "").localeCompare(String(b.name ?? ""))),
     [staff, filters],
   );
   const changeFilters = (f) => { setFilters(f); setEmpId(""); };   // a new filter starts with no employee chosen
@@ -105,7 +105,7 @@ export default function Payslip() {
         <label className="field">Employee name
           <select value={empId} onChange={(e) => setEmpId(e.target.value)} style={{ minWidth: 260 }}>
             <option value="">Select an employee…</option>
-            {shown.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.code})</option>)}
+            {shown.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
         </label>
         <button className="btn secondary" onClick={() => window.print()} disabled={!slip}>Print payslip</button>
@@ -127,7 +127,6 @@ export default function Payslip() {
               <tr>
                 <td className="ps-emp">
                   <div>Name of Employee: <strong>{emp.name}</strong></div>
-                  <div className="ps-gap">Employee ID&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: <strong>{emp.code}</strong></div>
                 </td>
                 <td className="ps-emp">
                   <div>Salary: <strong>{inr(slip.paysheetSalary, true)}</strong></div>

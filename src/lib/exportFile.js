@@ -155,7 +155,7 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
 
   // numbers shown the Indian way (1,30,000); text left as it is
   const show = (v) => (v === undefined || v === null ? "" : typeof v === "number" ? v.toLocaleString("en-IN") : String(v));
-  const textHeaders = new Set(["Emp ID", "Name", "S.No", "Bank Name", "Account number", "IFSC"]);
+  const textHeaders = new Set(["Name", "S.No", "Bank Name", "Account number", "IFSC"]);
   autoTable(doc, {
     startY: y - 1,
     head: [cols.map((c) => headerText(c.header))],

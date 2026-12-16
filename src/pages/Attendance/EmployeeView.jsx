@@ -135,7 +135,7 @@ export default function EmployeeView({ employees }) {
         <label className="field">Employee
           <select value={empId} onChange={(e) => setEmpId(e.target.value)} style={{ minWidth: 240 }}>
             <option value="">Select an employee…</option>
-            {active.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.code})</option>)}
+            {active.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
         </label>
         <label className="field">From date

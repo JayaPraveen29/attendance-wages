@@ -155,7 +155,6 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
 
   return {
     employeeId: employee.id,
-    code: employee.code,
     name: employee.name,
     group: employee.group || "",
     bankName: employee.bankName || "",

@@ -172,9 +172,9 @@ export default function DayView({ employees }) {
 
       <div className="table-wrap">
         <table className="data">
-          <thead><tr><th>Code</th><th>Name</th><th>Group</th><th>Status</th><th>OT (hrs)</th></tr></thead>
+          <thead><tr><th>S.No</th><th>Name</th><th>Group</th><th>Status</th><th>OT (hrs)</th></tr></thead>
           <tbody>
-            {active.map((e) => {
+            {active.map((e, i) => {
               const recs = dates.map((d) => rec(e, d)).filter((r) => r?.status);
               const statuses = new Set(recs.map((r) => r.status));
               const cur = recs.length === dates.length && statuses.size === 1 ? [...statuses][0] : undefined;
@@ -184,7 +184,7 @@ export default function DayView({ employees }) {
               const otValue = otDraft[e.id] ?? (ots.size === 1 && [...ots][0] ? String([...ots][0]) : "");
               return (
                 <tr key={e.id}>
-                  <td>{e.code}</td><td>{e.name}</td><td>{e.group}</td>
+                  <td>{i + 1}</td><td>{e.name}</td><td>{e.group}</td>
                   <td>
                     <div className="seg">
                       {statusesFor(e).map((s) => (

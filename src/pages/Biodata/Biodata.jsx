@@ -18,7 +18,7 @@ const address = (e) => [e.co, e.houseNo, e.village, e.postOffice, e.policeStatio
 // ---- blank biodata form (downloaded as a Word file, so it can be filled in by hand or typed) ----
 const BLANK_SECTIONS = [
   ["Personal", ["Name", "Gender", "Blood group", "Date of birth", "Phone", "Resi. Phone", "Email"]],
-  ["Employment", ["Employee ID", "Group", "Unit", "Category", "Designation", "Date of joining"]],
+  ["Employment", ["Group", "Unit", "Category", "Designation", "Date of joining"]],
   ["Identity", ["Aadhar number", "PAN number"]],
   ["Address", ["C/o", "H.No", "Village/Town", "Post Office", "Police station", "Mandal/Tahsil", "District", "State", "Pin code"]],
   ["Bank", ["Bank name", "Branch name", "Account number", "IFSC"]],
@@ -74,7 +74,7 @@ export default function Biodata() {
         <label className="field">Employee name
           <select value={empId} onChange={(e) => setEmpId(e.target.value)} style={{ minWidth: 260 }}>
             <option value="">Select an employee…</option>
-            {matching.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.code})</option>)}
+            {matching.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
         </label>
         <button className="btn secondary" onClick={() => window.print()} disabled={!emp}>Print</button>
@@ -89,7 +89,7 @@ export default function Biodata() {
           <table className="data">
             <thead>
               <tr>
-                <th>Emp ID</th><th>Name</th><th>Gender</th><th>Blood group</th><th>Date of birth</th>
+                <th>S.No</th><th>Name</th><th>Gender</th><th>Blood group</th><th>Date of birth</th>
                 <th>Phone</th><th>Resi. Phone</th><th>Email</th>
                 <th>Group</th><th>Unit</th><th>Category</th><th>Designation</th><th>Date of joining</th>
                 <th>Aadhar</th><th>PAN</th><th>Address</th>
@@ -97,16 +97,16 @@ export default function Biodata() {
               </tr>
             </thead>
             <tbody>
-              {matching.map((e) => (
+              {matching.map((e, i) => (
                 <tr key={e.id} style={{ cursor: "pointer" }} title="Click to open this employee" onClick={() => setEmpId(e.id)}>
-                  <td>{e.code}</td><td>{e.name}</td><td>{dash(e.gender)}</td><td>{dash(e.bloodGroup)}</td><td>{fmtDate(e.dob)}</td>
+                  <td>{i + 1}</td><td>{e.name}</td><td>{dash(e.gender)}</td><td>{dash(e.bloodGroup)}</td><td>{fmtDate(e.dob)}</td>
                   <td>{dash(e.phone)}</td><td>{dash(e.residencePhone)}</td><td>{dash(e.email)}</td>
                   <td>{dash(groupOf(e))}</td><td>{dash(e.unit)}</td><td>{dash(e.category)}</td><td>{dash(e.designation)}</td><td>{fmtDate(e.doj)}</td>
                   <td>{dash(fmtAadhar(e.aadhar))}</td><td>{dash((e.pan || "").toUpperCase())}</td><td>{dash(address(e))}</td>
                   <td>{dash(e.bankName)}</td><td>{dash(e.branchName)}</td><td>{dash(e.accountNumber)}</td><td>{dash(e.ifsc)}</td>
                 </tr>
               ))}
-              {matching.length === 0 && <tr><td colSpan={20} className="empty">No employees match these filters.</td></tr>}
+              {matching.length === 0 && <tr><td colSpan={21} className="empty">No employees match these filters.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -124,7 +124,6 @@ export default function Biodata() {
           </Section>
 
           <Section title="Employment">
-            <Item label="Employee ID" value={emp.code} />
             <Item label="Group" value={groupOf(emp)} />
             <Item label="Unit" value={emp.unit} />
             <Item label="Category" value={emp.category} />

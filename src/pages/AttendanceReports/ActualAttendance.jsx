@@ -10,8 +10,7 @@ import EmployeePicker, { NO_PICK, pickEmployees } from "../../components/Employe
 import "../Attendance/Attendance.css";
 
 const num = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-const byCode = (a, b) =>
-  String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) ||
+const byName = (a, b) =>
   String(a.name ?? "").localeCompare(String(b.name ?? ""));
 
 export default function ActualAttendance() {
@@ -29,7 +28,7 @@ export default function ActualAttendance() {
   }, [month]);
 
   const days = month ? datesOfMonth(month) : [];
-  const rows = useMemo(() => pickEmployees(employees, pick).sort(byCode), [employees, pick]);
+  const rows = useMemo(() => pickEmployees(employees, pick).sort(byName), [employees, pick]);
 
   // per employee: P (half day = 0.5), L (leave / leave sanctioned), A, Holiday, OT hours
   const totals = useMemo(() => {
@@ -53,7 +52,7 @@ export default function ActualAttendance() {
   const exportInfo = () => {
     const dayCols = days.map((d) => ({ header: String(Number(d.slice(8))), value: (r) => r.cells[d] }));
     const columns = [
-      { header: "Emp ID", value: (r) => r.code },
+      { header: "S.No", value: (r) => r.sno },
       { header: "Name", value: (r) => r.name },
       ...dayCols,
       { header: "P", value: (r) => r.p },
@@ -62,14 +61,14 @@ export default function ActualAttendance() {
       { header: "HD", value: (r) => r.hd },
       { header: "OT", value: (r) => r.ot },
     ];
-    const data = rows.map((e) => {
+    const data = rows.map((e, i) => {
       const t = totals[e.id] || { present: 0, leave: 0, absent: 0, holiday: 0, ot: 0 };
       const cells = {};
       days.forEach((d) => { const st = map[`${e.id}_${d}`]?.status; cells[d] = st ? STATUS_SHORT[st] : ""; });
-      return { code: e.code, name: e.name, cells, p: t.present, l: t.leave, a: t.absent, hd: t.holiday,
+      return { sno: i + 1, name: e.name, cells, p: t.present, l: t.leave, a: t.absent, hd: t.holiday,
         ot: e.category === "Workers" || e.category === "Casuals" ? t.ot : "" };
     });
-    const widths = { "Emp ID": 11, Name: 30, P: 7, L: 7, A: 7, HD: 7, OT: 7 };
+    const widths = { "S.No": 7, Name: 30, P: 7, L: 7, A: 7, HD: 7, OT: 7 };
     days.forEach((d) => { widths[String(Number(d.slice(8)))] = 5.8; });
     return {
       file: `actual-attendance-${month}`,
@@ -100,7 +99,7 @@ export default function ActualAttendance() {
         <table className="data grid">
           <thead>
             <tr>
-              <th>Emp ID</th>
+              <th>S.No</th>
               <th>Name</th>
               {days.map((d) => <th key={d} className="num">{Number(d.slice(8))}</th>)}
               <th className="num">P</th><th className="num">L</th><th className="num">A</th>
@@ -108,11 +107,11 @@ export default function ActualAttendance() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((e) => {
+            {rows.map((e, i) => {
               const t = totals[e.id] || { present: 0, leave: 0, absent: 0, holiday: 0, ot: 0 };
               return (
                 <tr key={e.id}>
-                  <td>{e.code}</td>
+                  <td>{i + 1}</td>
                   <td>{e.name}</td>
                   {days.map((d) => {
                     const s = map[`${e.id}_${d}`]?.status;

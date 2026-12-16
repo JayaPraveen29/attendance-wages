@@ -19,7 +19,7 @@ export function pickEmployees(all, v) {
     if (v.group !== CASUALS_GROUP && v.unit && e.unit !== v.unit) return false;
     if (v.group !== CASUALS_GROUP && v.category && e.category !== v.category) return false;
     if (v.employeeId && e.id !== v.employeeId) return false;
-    if (q && !`${e.name || ""} ${e.code || ""}`.toLowerCase().includes(q)) return false;
+    if (q && !(e.name || "").toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -64,12 +64,12 @@ export default function EmployeePicker({ employees, value, onChange }) {
       <label className="field">Name
         <select className="staff-filter" value={value.employeeId} onChange={(ev) => patch({ employeeId: ev.target.value })}>
           <option value="">All employees</option>
-          {nameChoices.map((e) => <option key={e.id} value={e.id}>{e.name}{e.code ? ` (${e.code})` : ""}</option>)}
+          {nameChoices.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
       </label>
       <label className="field">Search
         <input value={value.search} onChange={(ev) => patch({ search: ev.target.value })}
-          placeholder="name or employee ID" style={{ minWidth: 220 }} />
+          placeholder="name" style={{ minWidth: 220 }} />
       </label>
     </>
   );

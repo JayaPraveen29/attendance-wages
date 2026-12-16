@@ -13,8 +13,7 @@ import "../Attendance/Attendance.css";
 
 const num = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const SHORT = { ...STATUS_SHORT, Sunday: "S", Off: "-" };
-const byCode = (a, b) =>
-  String(a.code ?? "").localeCompare(String(b.code ?? ""), undefined, { numeric: true }) ||
+const byName = (a, b) =>
   String(a.name ?? "").localeCompare(String(b.name ?? ""));
 
 export default function PaysheetAttendance() {
@@ -39,7 +38,7 @@ export default function PaysheetAttendance() {
 
   const days = useMemo(() => (month ? datesOfMonth(month) : []), [month]);
   const workingDays = payroll?.paysheetDays ?? DEFAULT_WORKING_DAYS;   // the "Working days" box of the Paysheet salary report
-  const people = useMemo(() => pickEmployees(employees, pick).sort(byCode), [employees, pick]);
+  const people = useMemo(() => pickEmployees(employees, pick).sort(byName), [employees, pick]);
 
   const rows = useMemo(() => {
     if (!month) return [];
@@ -74,7 +73,7 @@ export default function PaysheetAttendance() {
   const exportInfo = () => {
     const dayCols = days.map((d) => ({ header: String(Number(d.slice(8))), value: (r) => r.cells[d] }));
     const columns = [
-      { header: "Sl No", value: (r) => r.sno }, { header: "Emp ID", value: (r) => r.code }, { header: "Name", value: (r) => r.name },
+      { header: "Sl No", value: (r) => r.sno }, { header: "Name", value: (r) => r.name },
       ...dayCols,
       { header: "P", value: (r) => r.p }, { header: "CL", value: (r) => r.cl }, { header: "EL", value: (r) => r.el },
       { header: "LP", value: (r) => r.lp },
@@ -82,9 +81,9 @@ export default function PaysheetAttendance() {
     const data = rows.map((r, i) => {
       const cells = {};
       days.forEach((d) => { cells[d] = SHORT[r.cells[d].status] ?? ""; });
-      return { sno: i + 1, code: r.e.code, name: r.e.name, cells, p: r.p, cl: r.cl, el: r.el, lp: r.lp };
+      return { sno: i + 1, name: r.e.name, cells, p: r.p, cl: r.cl, el: r.el, lp: r.lp };
     });
-    const widths = { "Sl No": 9, "Emp ID": 11, Name: 30, P: 8, CL: 8, EL: 8, LP: 8 };
+    const widths = { "Sl No": 9, Name: 30, P: 8, CL: 8, EL: 8, LP: 8 };
     days.forEach((d) => { widths[String(Number(d.slice(8)))] = 5.8; });
     return {
       file: `paysheet-attendance-${month}`,
@@ -116,7 +115,6 @@ export default function PaysheetAttendance() {
           <thead>
             <tr>
               <th>Sl No</th>
-              <th>Emp ID</th>
               <th>Name</th>
               {days.map((d) => <th key={d} className="num">{Number(d.slice(8))}</th>)}
               <th className="num">P</th><th className="num">CL</th><th className="num">EL</th><th className="num">LP</th>
@@ -126,7 +124,6 @@ export default function PaysheetAttendance() {
             {rows.map(({ e, cells, p, cl, el, lp }, i) => (
               <tr key={e.id}>
                 <td>{i + 1}</td>
-                <td>{e.code}</td>
                 <td>{e.name}</td>
                 {days.map((d) => {
                   const c = cells[d];

@@ -46,7 +46,7 @@ export default function MyAttendance({ employees }) {
   return (
     <>
       <div className="card">
-        <strong>{me.name}</strong> · {me.code}{me.group ? ` · ${me.group}` : ""}
+        <strong>{me.name}</strong>{me.group ? ` · ${me.group}` : ""}
         <div className="toolbar" style={{ marginTop: 12, marginBottom: 0 }}>
           <button className="btn" disabled={busy || todayStatus === "Present" || !me.active} onClick={markToday}>
             {todayStatus === "Present" ? "Marked present today ✓" : "Mark me present today"}
