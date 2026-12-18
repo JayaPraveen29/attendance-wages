@@ -131,7 +131,6 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
       data = { ...data, actualSalary: "", statutorySalary: "", professionalTax: 0, monthlySalary: 0, daySalary: 0 };
     }
     data = { ...data, otApplicable: data.category === "Workers" ? data.otApplicable !== false : false };
-    if (idError) return setError(idError);
     const problem = validateEmployee(data, existing, exceptId);
     if (problem) return setError(problem);
     setError("");
