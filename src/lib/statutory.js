@@ -124,7 +124,7 @@ export function buildEpf(calcs, month, entries = {}) {
 // ---- ESI ----
 export function buildEsi(calcs, entries = {}) {
   const rows = calcs
-    .filter(({ calc, employee: e }) => e.esi === true && !calc.pastAge && calc.paysheetSalary <= ESI_PAYSHEET_LIMIT)
+    .filter(({ calc, employee: e }) => e.esi === true && calc.paysheetSalary <= ESI_PAYSHEET_LIMIT)
     .map(({ calc, employee: e, paidDays }) => {
       const typed = manualDays(entries[e.id], "esiDays");
       return { id: e.id, name: e.name, esiNo: e.esiNo || "", salary: calc.bankGross || 0, esi: calc.esi || 0, days: typed ?? paidDays, daysManual: typed !== null };
