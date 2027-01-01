@@ -41,6 +41,7 @@ export const EMPTY_EMPLOYEE = {
   aadhar: "", pan: "",
   address: "", co: "", houseNo: "", village: "", postOffice: "", policeStation: "", mandal: "", district: "", state: "", pincode: "",
   uan: "", esiNo: "", fpfExempt: false, // UAN (EPF report), ESI number (ESI report), pension 8.33% not applicable
+  workerAdmin: false, // Worker cum Admin: also listed in the Admin salary paysheet
   epf: false, esi: false, ptApplicable: false, epfAbove58: false, // epfAbove58: keep calculating EPF after age 58 (ESI has no age limit). EPF / ESI / PT applicable: ticked by hand; nothing is calculated for them unless ticked
   bankName: "", branchName: "", accountNumber: "", ifsc: "", phone: "", residencePhone: "",
 };
@@ -82,6 +83,7 @@ function clean(f) {
     uan: s(f.uan),
     esiNo: s(f.esiNo),
     fpfExempt: !!f.fpfExempt,
+    workerAdmin: !casual && s(f.category) === "Workers" && !!f.workerAdmin,
     epf: !!f.epf,
     esi: !!f.esi,
     ptApplicable: !!f.ptApplicable,
@@ -114,6 +116,10 @@ export function updateEmployee(id, form) {
   return updateDoc(doc(db, COL, id), clean(form));
 }
 
+export function setWorkerAdmin(id, workerAdmin) {
+  return updateDoc(doc(db, COL, id), { workerAdmin });
+}
+
 export function setEmployeeActive(id, active) {
   return updateDoc(doc(db, COL, id), { active });
 }
@@ -122,7 +128,7 @@ export function setEmployeeActive(id, active) {
 export async function deleteEmployee(id) {
   const batch = writeBatch(db);
   for (const col of ["attendance", "payrollEntries"]) {
-    const snap = await getDocs(query(collection(db, col), where("employeeId", "==", id)));
+    const snap = await getDocs(query(collection(db, col), where("employeeId", "in", [id, `${id}__admin`])));
     snap.forEach((d) => batch.delete(d.ref));
   }
   batch.delete(doc(db, COL, id));

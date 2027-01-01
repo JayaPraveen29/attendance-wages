@@ -3,7 +3,7 @@
 // Advance, EPF and ESI are editable per row. The days box has a Save button; the figures always follow live data.
 import { useEffect, useMemo, useState } from "react";
 import { listenEmployees, isSeparateEmp, SEPARATE_GROUPS, CASUALS_GROUP, groupOf, isCasualEmp } from "../../lib/employees";
-import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
+import { listenAttendanceDetails, countsByEmployee, isSundayDate } from "../../lib/attendance";
 import {
   PAY_DIVISOR, OT_HOURS_PER_DAY, computeRow, sumRows, workerDaysFor, staffDaysFor, monthDaysFor, monthlyDivisorFor,
   listenPayrollMonth, listenEntries, saveEntry, savePayrollMonth,
@@ -272,11 +272,22 @@ export default function Salaries() {
   // The Actual salary report does NOT calculate them: it copies EPF, ESI, PT (and the Bank / deduction figures that follow
   // from them) straight from the Paysheet calculation of the same employee.
   const rows = useMemo(() => {
+    // Worker cum Admin: a Worker who is ALSO listed in the Admin salary paysheet, on the Paysheet salary
+    const isAdminReport = report === "adminPaysheet";
+    const isWorkerAdmin = (e) => isAdminReport && e.category === "Workers" && e.workerAdmin === true;
+    // worked out like Admin Staff, so Sunday attendance is not counted (Sundays are not working days here)
+    const noSundays = countsByEmployee(Object.fromEntries(
+      Object.entries(attMap).filter(([k]) => !isSundayDate(k.slice(k.lastIndexOf("_") + 1))).map(([k, v]) => [k, v.status])
+    ));
     return employees
-      .filter((e) => e.category === staffCategory)
+      .filter((e) => e.category === staffCategory || isWorkerAdmin(e))
       .filter((e) => e.active)
-      .map((e) => {
-        const args = { employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays, entry: { ...(entries[e.id] || {}), ...(drafts[e.id] || {}), otHours: otByEmp[e.id] || 0 } };
+      .map((emp) => {
+        const both = isWorkerAdmin(emp);
+        // own id for the hand-typed values, so ADV etc. typed in the Wages reports are not taken a second time here
+        const id = both ? `${emp.id}__admin` : emp.id;
+        const e = both ? { ...emp, id, category: "Admin Staff", actualSalary: emp.statutorySalary, grossSalary: emp.statutorySalary } : emp;
+        const args = { employee: e, month, counts: both ? noSundays[emp.id] : counts[emp.id], workingDays, payDays: actualDays, entry: { ...(entries[id] || {}), ...(drafts[id] || {}), otHours: both ? 0 : otByEmp[emp.id] || 0 } };
         const paysheet = computeRow({ ...args, epfOn: "payable" }); // the paysheet figures: EPF on Salary payable in every report (Admin and Field paysheets included)
         // Field paysheet: ADV (typed here, saved per month) is taken off the Bank transfer and counted in Total deductions
         if (isField) return { ...paysheet, advInDeductions: true, bank: r2(paysheet.bank - paysheet.advance), net: r2(paysheet.net - paysheet.advance) };
@@ -288,11 +299,11 @@ export default function Salaries() {
           bank: paysheet.bank, net: paysheet.net, totalDeductions: paysheet.totalDeductions,
         };
       })
-      .map((r) => (isStaffReport ? { ...r, cl: clElByEmp[r.employeeId]?.cl || 0, el: clElByEmp[r.employeeId]?.el || 0 } : r))
+      .map((r) => (isStaffReport ? { ...r, cl: clElByEmp[r.employeeId.replace("__admin", "")]?.cl || 0, el: clElByEmp[r.employeeId.replace("__admin", "")]?.el || 0 } : r))
       // a person whose Total is 0 (nothing earned, no salary payable, no advance) is not listed in the report
       .filter((r) => !(r.totalEarnings === 0 && !(r.bankGross > 0) && !(Number(r.advance) > 0)))
       .sort(byName);
-  }, [employees, counts, clElByEmp, isStaffReport, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, isField, report]);
+  }, [employees, counts, clElByEmp, isStaffReport, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, isField, report, attMap]);
 
   const total = (k) => sumRows(rows, k);
 

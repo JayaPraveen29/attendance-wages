@@ -316,6 +316,9 @@ export default function EmployeeForm({ initial, existing = [], exceptId, submitL
         {isWorker && (
           <label><input type="checkbox" checked={f.otApplicable !== false} onChange={set("otApplicable")} /> OT applicable</label>
         )}
+        {isWorker && (
+          <label><input type="checkbox" checked={!!f.workerAdmin} onChange={set("workerAdmin")} /> Worker cum Admin</label>
+        )}
       </div>
 
       <div className="toolbar">

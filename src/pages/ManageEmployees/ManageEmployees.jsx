@@ -140,7 +140,7 @@ export default function ManageEmployees() {
       text("Name", (e) => e.name || ""),
       text("Group", (e) => groupOf(e) || ""),
       text("Unit", (e) => e.unit || ""),
-      text("Category", (e) => e.category || ""),
+      text("Category", (e) => (isWorker(e) && e.workerAdmin ? "Workers cum Admin" : e.category || "")),
       text("Designation", (e) => e.designation || ""),
       text("Phone", (e) => e.phone || ""),
       text("Email", (e) => e.email || ""),
@@ -320,6 +320,7 @@ export default function ManageEmployees() {
                   <Detail label="Paysheet (₹ / month)" value={inr(viewed.statutorySalary)} />
                   <Detail label="Professional tax (₹ / month)" value={inr(viewed.professionalTax)} />
                   <Detail label="OT applicable" value={viewed.otApplicable === false ? "No" : "Yes"} />
+                  <Detail label="Worker cum Admin" value={viewed.workerAdmin ? "Yes" : "No"} />
                 </>
               ) : (
                 <Detail label="Salary (₹ / month)" value={inr(viewed.grossSalary)} />
