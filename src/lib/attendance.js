@@ -8,9 +8,9 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 
-export const STATUSES = ["Present", "Half day", "Leave", "Absent", "Holiday"];
-export const STATUS_SHORT = { Present: "P", "Half day": "H", "HD Leave": "HL", LS: "LS", CL: "CL", EL: "EL", "HD CL": "HCL", "HD EL": "HEL", Leave: "L", Absent: "A", Holiday: "HD" };
-export const STATUS_BADGE = { Present: "green", "Half day": "amber", "HD Leave": "amber", "HD CL": "amber", "HD EL": "amber", LS: "grey", CL: "grey", EL: "grey", Leave: "grey", Absent: "red", Holiday: "amber" };
+export const STATUSES = ["Present", "Half day", "Leave", "Medical", "ESI", "Absent", "Holiday"];
+export const STATUS_SHORT = { Present: "P", "Half day": "HD", "HD Leave": "HL", LS: "LS", CL: "CL", EL: "EL", "HD CL": "HCL", "HD EL": "HEL", Leave: "L", Absent: "A", Medical: "M", ESI: "E", Holiday: "HO" };
+export const STATUS_BADGE = { Present: "green", "Half day": "amber", "HD Leave": "amber", "HD CL": "amber", "HD EL": "amber", LS: "grey", CL: "grey", EL: "grey", Leave: "grey", Absent: "red", Holiday: "amber", Medical: "amber", ESI: "grey" };
 
 // Admin Staff and Field Staff get "Half day", "CL" (casual leave) and "EL" (earned leave) buttons.
 // CL and EL are the two kinds of Leave sanctioned: in every calculation they count exactly like LS.
@@ -36,7 +36,7 @@ export const LS_BUTTON_CATEGORIES = [...LS_CATEGORIES, "Directors"];
 export const hasLeaveButtons = (emp) => LS_BUTTON_CATEGORIES.includes(emp?.category);
 // CL and EL stay as they are; the Leave sanctioned (LS) button comes right after Leave.
 export const statusesFor = (emp) =>
-  hasLeaveButtons(emp) ? ["Present", "Half day", CL, EL, "Leave", LEAVE_SANCTIONED, "Absent", "Holiday"] : STATUSES;
+  hasLeaveButtons(emp) ? ["Present", "Half day", CL, EL, "Leave", LEAVE_SANCTIONED, "Medical", "ESI", "Absent", "Holiday"] : STATUSES;
 
 // Is this button lit for the stored status? Half day and Leave sanctioned both light up for "HD Leave".
 export const isStatusOn = (cur, button) =>
@@ -79,6 +79,7 @@ export const statusLabel = (status, emp) =>
     : status === HD_CL ? "H.d CL"
     : status === HD_EL ? "H.d EL"
     : status === LEAVE_SANCTIONED ? "Leave sanctioned"
+    : status === "ESI" ? "ESI Leave"
     : status;
 
 // merge:true so changing the status keeps an OT value already saved for that day.
@@ -188,7 +189,7 @@ export function countsByEmployee(map) {
   for (const [key, raw] of Object.entries(map)) {
     const status = calcStatus(raw);   // works for raw and normalised maps
     const id = key.slice(0, key.lastIndexOf("_"));
-    out[id] = out[id] || { Present: 0, "Half day": 0, "HD Leave": 0, LS: 0, Holiday: 0, Leave: 0, Absent: 0 };
+    out[id] = out[id] || { Present: 0, "Half day": 0, "HD Leave": 0, LS: 0, Holiday: 0, Leave: 0, Medical: 0, ESI: 0, Absent: 0 };
     // Holiday is counted on its own only: it is not added to P, Leave / LS, or paid days.
     if (status in out[id]) out[id][status] += 1;
   }

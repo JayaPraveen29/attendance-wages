@@ -111,9 +111,10 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
   // (for every category).
   // The sanctioned half of an H.d leave sanctioned day is paid leave too, so it is NOT added to LP.
   const l = (c.LS || 0) + 0.5 * hdLeave;                    // L (Holiday counts for nothing)
-  const lp = Math.max(0, wd - p - l);                        // LP
+  const med = 0.5 * (c.Medical || 0);                       // Medical (M) is paid at 50%; ESI leave (E) is not paid
+  const lp = Math.max(0, wd - p - l - med);                  // LP (includes the unpaid half of M, and E)
   const lsShown = (c.LS || 0) + 0.5 * hdLeave;               // LS column: leave sanctioned + the sanctioned half of H.d leave (holidays are not shown here)
-  const paidDays = p + (LEAVE_IS_PAID ? l : 0);              // Paid (not capped: salary is per day on a 30-day month)
+  const paidDays = p + med + (LEAVE_IS_PAID ? l : 0);              // Paid (not capped: salary is per day on a 30-day month)
 
   // Salary payable, whole rupees (same order of operations as the sheet: Gross / days * paid)
   // Admin / Field staff have no Actual salary: Salary payable = Paysheet salary / working days * paid days.
@@ -177,7 +178,7 @@ export function computeRow({ employee, counts, workingDays, payDays, entry, mont
     accountNumber: employee.accountNumber || "",
     ifsc: employee.ifsc || "",
     gross, paysheetSalary, pastAge: tooOld, epfStopped,
-    present: c.Present, halfDay: c["Half day"], hdLeave, leave: l, ls: lsShown, absent: c.Absent, lp,
+    present: c.Present, halfDay: c["Half day"], medical: c.Medical || 0, hdLeave, leave: l, ls: lsShown, absent: c.Absent, lp,
     paidDays, earned, otHours, otAmt, hra, epf, esi, pt, ptOverridden, epfOverridden, esiOverridden, advance,
     totalEarnings, totalDeductions,
     perDay: r2(perDay), exactDays: exactDaysManual !== null ? exactDaysManual : r2(rawDays), exactDaysOverridden: exactDaysManual !== null, bankDays, bankDaysOverridden: bankDaysManual !== null, bankGross, payableOverridden, bank, cash,

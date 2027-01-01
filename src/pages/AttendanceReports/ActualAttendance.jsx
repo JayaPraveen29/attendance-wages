@@ -35,13 +35,15 @@ export default function ActualAttendance() {
     const out = {};
     for (const [key, r] of Object.entries(map)) {
       const id = key.slice(0, key.lastIndexOf("_"));
-      const t = (out[id] = out[id] || { present: 0, leave: 0, absent: 0, holiday: 0, ot: 0 });
+      const t = (out[id] = out[id] || { present: 0, leave: 0, absent: 0, holiday: 0, medical: 0, esi: 0, ot: 0 });
       const st = calcStatus(r.status);   // CL / EL count as LS, HD CL / HD EL as HD Leave
       if (st === "Present") t.present += 1;
       else if (st === "Half day") { t.present += 0.5; t.leave += 0.5; } // no leave sanctioned: the other half is L
       else if (st === "HD Leave") { t.present += 0.5; t.leave += 0.5; }
       else if (st === "LS" || st === "Leave") t.leave += 1;
       else if (st === "Absent") t.absent += 1;
+      else if (st === "Medical") t.medical += 1;
+      else if (st === "ESI") t.esi += 1;
       else if (st === "Holiday") t.holiday += 1;
       if (r.status) t.ot += r.ot || 0;
     }
@@ -57,18 +59,20 @@ export default function ActualAttendance() {
       ...dayCols,
       { header: "P", value: (r) => r.p },
       { header: "L", value: (r) => r.l },
+      { header: "M", value: (r) => r.m },
+      { header: "E", value: (r) => r.e },
       { header: "A", value: (r) => r.a },
-      { header: "HD", value: (r) => r.hd },
+      { header: "HO", value: (r) => r.hd },
       { header: "OT", value: (r) => r.ot },
     ];
     const data = rows.map((e, i) => {
-      const t = totals[e.id] || { present: 0, leave: 0, absent: 0, holiday: 0, ot: 0 };
+      const t = totals[e.id] || { present: 0, leave: 0, absent: 0, holiday: 0, medical: 0, esi: 0, ot: 0 };
       const cells = {};
       days.forEach((d) => { const st = map[`${e.id}_${d}`]?.status; cells[d] = st ? STATUS_SHORT[st] : ""; });
-      return { sno: i + 1, name: e.name, cells, p: t.present, l: t.leave, a: t.absent, hd: t.holiday,
+      return { sno: i + 1, name: e.name, cells, p: t.present, l: t.leave, m: t.medical, e: t.esi, a: t.absent, hd: t.holiday,
         ot: e.category === "Workers" || e.category === "Casuals" ? t.ot : "" };
     });
-    const widths = { "S.No": 7, Name: 30, P: 7, L: 7, A: 7, HD: 7, OT: 7 };
+    const widths = { "S.No": 7, Name: 30, P: 7, L: 7, M: 7, E: 7, A: 7, HO: 7, OT: 7 };
     days.forEach((d) => { widths[String(Number(d.slice(8)))] = 5.8; });
     return {
       file: `actual-attendance-${month}`,
@@ -102,13 +106,13 @@ export default function ActualAttendance() {
               <th>S.No</th>
               <th>Name</th>
               {days.map((d) => <th key={d} className="num">{Number(d.slice(8))}</th>)}
-              <th className="num">P</th><th className="num">L</th><th className="num">A</th>
-              <th className="num">HD</th><th className="num">OT</th>
+              <th className="num">P</th><th className="num">L</th><th className="num">M</th><th className="num">E</th><th className="num">A</th>
+              <th className="num">HO</th><th className="num">OT</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((e, i) => {
-              const t = totals[e.id] || { present: 0, leave: 0, absent: 0, holiday: 0, ot: 0 };
+              const t = totals[e.id] || { present: 0, leave: 0, absent: 0, holiday: 0, medical: 0, esi: 0, ot: 0 };
               return (
                 <tr key={e.id}>
                   <td>{i + 1}</td>
@@ -119,13 +123,15 @@ export default function ActualAttendance() {
                   })}
                   <td className="num">{num(t.present)}</td>
                   <td className="num">{num(t.leave)}</td>
+                  <td className="num">{t.medical || 0}</td>
+                  <td className="num">{t.esi || 0}</td>
                   <td className="num">{t.absent}</td>
                   <td className="num">{t.holiday}</td>
                   <td className="num">{e.category === "Workers" || e.category === "Casuals" ? num(t.ot) : "—"}</td>
                 </tr>
               );
             })}
-            {rows.length === 0 && <tr><td colSpan={days.length + 7} className="empty">No employees match. Try a different search or filter.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={days.length + 9} className="empty">No employees match. Try a different search or filter.</td></tr>}
           </tbody>
         </table>
       </div>

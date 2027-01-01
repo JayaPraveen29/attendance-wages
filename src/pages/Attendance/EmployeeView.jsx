@@ -48,7 +48,7 @@ export default function EmployeeView({ employees }) {
   }, [days, tooLong]);
 
   const rec = (d) => (emp ? map[`${emp.id}_${d}`] : undefined);
-  const counts = { Present: 0, "Half day": 0, "HD Leave": 0, "HD CL": 0, "HD EL": 0, LS: 0, CL: 0, EL: 0, Leave: 0, Absent: 0, Holiday: 0 };
+  const counts = { Present: 0, "Half day": 0, "HD Leave": 0, "HD CL": 0, "HD EL": 0, LS: 0, CL: 0, EL: 0, Leave: 0, Medical: 0, ESI: 0, Absent: 0, Holiday: 0 };
   let otTotal = 0;
   if (emp) {
     for (const d of days) {
@@ -67,7 +67,7 @@ export default function EmployeeView({ employees }) {
   // "P + LS" card: P = Present + half of each Half day; LS = Leave sanctioned + half of each H.d leave sanctioned
   const pOnly = pDays; // Present + half of each Half day + the present half of each H.d leave sanctioned
   const lsPart = lsAll + 0.5 * hdAll;
-  const lpDays = Math.max(0, (days.length - counts.Holiday) - pDays - (hasLeaveButtons(emp) ? lsAll : counts.Leave + lsAll) - 0.5 * hdAll);
+  const lpDays = Math.max(0, (days.length - counts.Holiday) - pDays - 0.5 * counts.Medical - (hasLeaveButtons(emp) ? lsAll : counts.Leave + lsAll) - 0.5 * hdAll);
   const today = todayStr();
 
   // From can never be after To
@@ -168,6 +168,8 @@ export default function EmployeeView({ employees }) {
             {hasLeaveButtons(emp) && <div className="stat leave"><div className="label">EL</div><div className="value">{elDays}</div></div>}
             {hasLeaveButtons(emp) && counts.LS > 0 && <div className="stat leave"><div className="label">Leave sanctioned</div><div className="value">{counts.LS}</div></div>}
             <div className="stat leave"><div className="label">Leave</div><div className="value">{counts.Leave + 0.5 * counts["Half day"]}</div></div>
+            <div className="stat half"><div className="label">Medical</div><div className="value">{counts.Medical}</div></div>
+            <div className="stat leave"><div className="label">ESI Leave</div><div className="value">{counts.ESI}</div></div>
             <div className="stat absent"><div className="label">Absent</div><div className="value">{counts.Absent}</div></div>
             <div className="stat absent"><div className="label">LP</div><div className="value">{lpDays}</div></div>
             {worker && <div className="stat"><div className="label">OT hours</div><div className="value">{otTotal}</div></div>}

@@ -14,7 +14,7 @@
 
 // CL / EL count as LS, HD CL / HD EL as HD Leave (the cells keep their own name so the report can show CL / EL)
 const norm = (st) => (st === "CL" || st === "EL" ? "LS" : st === "HD CL" || st === "HD EL" ? "HD Leave" : st);
-const pval = (raw) => { const st = norm(raw); return (st === "Present" ? 1 : st === "Half day" ? 0.5 : st === "HD Leave" ? 0.5 : 0); };
+const pval = (raw) => { const st = norm(raw); return (st === "Present" ? 1 : st === "Half day" ? 0.5 : st === "HD Leave" || st === "Medical" ? 0.5 : 0); };
 
 // dates: ["YYYY-MM-DD", ...]   actual: { date: status }   targetP: number | null (null = no adjusting, plain copy)
 export function buildPaysheetAttendance({ dates, actual, targetP, workingDays, staff = false }) {
@@ -67,7 +67,7 @@ export function buildPaysheetAttendance({ dates, actual, targetP, workingDays, s
     }
   }
 
-  let p = 0, cl = 0, el = 0, l = 0;
+  let p = 0, cl = 0, el = 0, l = 0, m = 0, e = 0;
   work.forEach((d) => {
     const st = cells[d].status;   // raw status, so CL and EL stay apart
     if (st === "Present") p += 1;
@@ -78,7 +78,9 @@ export function buildPaysheetAttendance({ dates, actual, targetP, workingDays, s
     else if (st === "HD CL") { p += 0.5; cl += 0.5; }
     else if (st === "HD EL") { p += 0.5; el += 0.5; }
     else if (st === "Leave") l += 1;
+    else if (st === "Medical") { m += 1; p += 0.5; }       // paid at 50%
+    else if (st === "ESI") e += 1;                          // not paid
   });
   const lp = Math.max(0, workingDays - p - cl - el - (staff ? l : 0));
-  return { cells, p, cl, el, l, lp };
+  return { cells, p, cl, el, l, m, e, lp };
 }

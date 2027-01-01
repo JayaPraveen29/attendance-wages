@@ -34,13 +34,15 @@ export default function MonthGrid({ employees }) {
     const out = {};
     for (const [key, r] of Object.entries(map)) {
       const id = key.slice(0, key.lastIndexOf("_"));
-      const t = (out[id] = out[id] || { present: 0, leave: 0, absent: 0, ot: 0 });
+      const t = (out[id] = out[id] || { present: 0, leave: 0, absent: 0, medical: 0, esi: 0, ot: 0 });
       const st = calcStatus(r.status);   // CL / EL count as LS, HD CL / HD EL as HD Leave
       if (st === "Present") t.present += 1;
       else if (st === "Half day") { t.present += 0.5; t.leave += 0.5; } // no leave sanctioned: the other half is L
       else if (st === "HD Leave") { t.present += 0.5; t.leave += 0.5; } // 0.5 P + 0.5 LS
       else if (st === "LS" || st === "Leave") t.leave += 1;
       else if (st === "Absent") t.absent += 1;
+      else if (st === "Medical") t.medical += 1;
+      else if (st === "ESI") t.esi += 1;
       if (r.status) t.ot += r.ot || 0;
     }
     return out;
@@ -49,11 +51,11 @@ export default function MonthGrid({ employees }) {
   // ---- export: same rows and cells as the table on screen ----
   const exportData = () => {
     const rows = active.map((e, i) => {
-      const t = totals[e.id] || { present: 0, leave: 0, absent: 0, ot: 0 };
+      const t = totals[e.id] || { present: 0, leave: 0, absent: 0, medical: 0, esi: 0, ot: 0 };
       return {
         sno: i + 1, name: e.name,
         cells: days.map((d) => STATUS_SHORT[map[`${e.id}_${d}`]?.status] || ""),
-        p: t.present, l: t.leave, a: t.absent,
+        p: t.present, l: t.leave, m: t.medical, e: t.esi, a: t.absent,
         ot: e.category === "Workers" || e.category === "Casuals" ? t.ot : "-",
       };
     });
@@ -63,6 +65,8 @@ export default function MonthGrid({ employees }) {
       ...days.map((d, i) => ({ header: `${Number(d.slice(8))}\n${dayLetter(d)}`, value: (r) => r.cells[i] })),
       { header: "P", value: (r) => r.p },
       { header: "L", value: (r) => r.l },
+      { header: "M", value: (r) => r.m },
+      { header: "E", value: (r) => r.e },
       { header: "A", value: (r) => r.a },
       { header: "OT", value: (r) => r.ot },
     ];
@@ -96,10 +100,10 @@ export default function MonthGrid({ employees }) {
       doc.setFont("helvetica", "bold"); doc.setFontSize(12);
       doc.text(`Attendance for the month of ${monthLabel(month)}`, centre, y + 2, { align: "center" });
 
-      // widths in mm; the 4 total columns are 8 wide, each day column 5.8
-      const columnStyles = { 0: { cellWidth: 9 }, 1: { cellWidth: 38, halign: "left" } };
-      days.forEach((_, i) => { columnStyles[i + 2] = { cellWidth: 5.8, cellPadding: { top: 1, bottom: 1, left: 0.2, right: 0.2 } }; });
-      for (let i = days.length + 2; i < columns.length; i += 1) columnStyles[i] = { cellWidth: 8 };
+      // widths in mm; total columns are 7 wide, each day column 5.4
+      const columnStyles = { 0: { cellWidth: 9 }, 1: { cellWidth: 34, halign: "left" } };
+      days.forEach((_, i) => { columnStyles[i + 2] = { cellWidth: 5.4, cellPadding: { top: 1, bottom: 1, left: 0.2, right: 0.2 } }; });
+      for (let i = days.length + 2; i < columns.length; i += 1) columnStyles[i] = { cellWidth: 7 };
 
       autoTable(doc, {
         startY: y + 5,
@@ -146,7 +150,7 @@ export default function MonthGrid({ employees }) {
       </div>
       {month && (
         <p className="sub">
-          {monthLabel(month)} — P present · H half day · L leave · A absent. In the totals, a half day without sanctioned leave is 0.5 P and 0.5 L.
+          {monthLabel(month)} — P present · HD half day · L leave · M medical (50% pay) · E ESI leave (no pay) · A absent · HO holiday. In the totals, a half day without sanctioned leave is 0.5 P and 0.5 L.
         </p>
       )}
       {error && <div className="msg error">{error}</div>}
@@ -157,12 +161,12 @@ export default function MonthGrid({ employees }) {
               <th>S.No</th>
               <th>Name</th>
               {days.map((d) => <th key={d} className={`day ${isSundayDate(d) ? "sunday-col" : ""}`}>{Number(d.slice(8))}<br />{dayLetter(d)}</th>)}
-              <th className="num">P</th><th className="num">L</th><th className="num">A</th><th className="num">OT</th>
+              <th className="num">P</th><th className="num">L</th><th className="num">M</th><th className="num">E</th><th className="num">A</th><th className="num">OT</th>
             </tr>
           </thead>
           <tbody>
             {active.map((e, i) => {
-              const t = totals[e.id] || { present: 0, leave: 0, absent: 0, ot: 0 };
+              const t = totals[e.id] || { present: 0, leave: 0, absent: 0, medical: 0, esi: 0, ot: 0 };
               return (
                 <tr key={e.id}>
                   <td>{i + 1}</td>
@@ -173,6 +177,8 @@ export default function MonthGrid({ employees }) {
                   })}
                   <td className="num">{num(t.present)}</td>
                   <td className="num">{t.leave}</td>
+                  <td className="num">{t.medical}</td>
+                  <td className="num">{t.esi}</td>
                   <td className="num">{t.absent}</td>
                   <td className="num">{e.category === "Workers" || e.category === "Casuals" ? num(t.ot) : "—"}</td>
                 </tr>

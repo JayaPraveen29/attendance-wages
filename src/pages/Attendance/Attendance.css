@@ -34,3 +34,8 @@ table.month tbody td:nth-child(-n+2) { background: var(--card-bg); }
 table.month tbody tr:hover td:nth-child(-n+2) { background: #f6faf8; }
 /* Sundays in yellow: By employee rows and Month columns */
 table.data tr.sunday-row td, table.data th.sunday-col, table.data td.sunday-col { background: #ffeb3b !important; color: #222; }
+/* Medical / ESI leave */
+.seg-btn.on.Medical { background: #a0457a; color: #fff; }
+.seg-btn.on.ESI { background: #2f7d7a; color: #fff; }
+td.cell.Medical { background: #f8e6f0; color: #a0457a; }
+td.cell.ESI { background: #dff1f0; color: #2f7d7a; }

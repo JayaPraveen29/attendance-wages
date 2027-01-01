@@ -29,7 +29,7 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
     const isDaily = num(e.daySalary) > 0;
     const rate = isDaily ? num(e.daySalary) : (num(e.monthlySalary) > 0 ? num(e.monthlySalary) : num(e.grossSalary));
     const dayRate = isDaily ? rate : rate / monthlyDivisor;
-    const days = c.Present + 0.5 * c["Half day"];
+    const days = c.Present + 0.5 * c["Half day"] + 0.5 * (c.Medical || 0); // Medical = 50%
     const ot = entry?.casualOt !== undefined && entry?.casualOt !== "" ? num(entry.casualOt) : num(otHours);
     const dAmt = Math.round(dayRate * days);
     const otAmt = Math.round((dayRate / OT_HOURS_PER_DAY) * ot);

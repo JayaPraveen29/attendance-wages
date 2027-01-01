@@ -50,7 +50,7 @@ export default function PaysheetAttendance() {
     const counts = {};
     Object.entries(statusMap).forEach(([k, st]) => {
       const id = k.slice(0, k.lastIndexOf("_"));
-      const c = (counts[id] = counts[id] || { Present: 0, "Half day": 0, "HD Leave": 0, LS: 0, Holiday: 0, Leave: 0, Absent: 0 });
+      const c = (counts[id] = counts[id] || { Present: 0, "Half day": 0, "HD Leave": 0, LS: 0, Holiday: 0, Leave: 0, Medical: 0, ESI: 0, Absent: 0 });
       const cs = calcStatus(st);   // CL / EL count as LS, HD CL / HD EL as HD Leave
       if (cs in c) c[cs] += 1;
     });
@@ -81,14 +81,15 @@ export default function PaysheetAttendance() {
       { header: "Sl No", value: (r) => r.sno }, { header: "Name", value: (r) => r.name },
       ...dayCols,
       { header: "P", value: (r) => r.p }, { header: "CL", value: (r) => r.cl }, { header: "EL", value: (r) => r.el },
+      { header: "M", value: (r) => r.m }, { header: "E", value: (r) => r.e },
       { header: "LP", value: (r) => r.lp },
     ];
     const data = rows.map((r, i) => {
       const cells = {};
       days.forEach((d) => { cells[d] = SHORT[r.cells[d].status] ?? ""; });
-      return { sno: i + 1, name: r.e.name, cells, p: r.p, cl: r.cl, el: r.el, lp: r.lp };
+      return { sno: i + 1, name: r.e.name, cells, p: r.p, cl: r.cl, el: r.el, m: r.m, e: r.e, lp: r.lp };
     });
-    const widths = { "Sl No": 9, Name: 30, P: 8, CL: 8, EL: 8, LP: 8 };
+    const widths = { "Sl No": 9, Name: 30, P: 8, CL: 8, EL: 8, M: 7, E: 7, LP: 8 };
     days.forEach((d) => { widths[String(Number(d.slice(8)))] = 5.8; });
     return {
       file: `paysheet-attendance-${month}`,
@@ -122,11 +123,11 @@ export default function PaysheetAttendance() {
               <th>Sl No</th>
               <th>Name</th>
               {days.map((d) => <th key={d} className="num">{Number(d.slice(8))}</th>)}
-              <th className="num">P</th><th className="num">CL</th><th className="num">EL</th><th className="num">LP</th>
+              <th className="num">P</th><th className="num">CL</th><th className="num">EL</th><th className="num">M</th><th className="num">E</th><th className="num">LP</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ e, cells, p, cl, el, lp }, i) => (
+            {rows.map(({ e, cells, p, cl, el, m, e: esi, lp }, i) => (
               <tr key={e.id}>
                 <td>{i + 1}</td>
                 <td>{e.name}</td>
@@ -143,10 +144,12 @@ export default function PaysheetAttendance() {
                 <td className="num">{num(p)}</td>
                 <td className="num">{num(cl)}</td>
                 <td className="num">{num(el)}</td>
+                <td className="num">{m}</td>
+                <td className="num">{esi}</td>
                 <td className="num">{num(lp)}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={days.length + 7} className="empty">No employees match. Try a different search or filter.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={days.length + 9} className="empty">No employees match. Try a different search or filter.</td></tr>}
           </tbody>
         </table>
       </div>

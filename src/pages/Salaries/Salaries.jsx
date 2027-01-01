@@ -22,7 +22,7 @@ const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const inr = (n) => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 // Present shown on the sheet = full days + half of each half day (e.g. 20 + 2 half days = 21)
-const presentDays = (r) => r.present + 0.5 * r.halfDay + 0.5 * (r.hdLeave || 0);
+const presentDays = (r) => r.present + 0.5 * r.halfDay + 0.5 * (r.hdLeave || 0) + 0.5 * (r.medical || 0);
 // Actual report: LP = days box (defaults to calendar days in the month) - P - L
 const lpDays = (r, days) => Math.max(0, days - presentDays(r) - r.leave);
 // Paysheet report: P = the paysheet-calculated days (the "Days" value), L = 0,
@@ -326,7 +326,7 @@ export default function Salaries() {
         const rate = isDaily ? Number(e.daySalary) : (Number(e.monthlySalary) > 0 ? Number(e.monthlySalary) : Number(e.actualSalary) > 0 ? Number(e.actualSalary) : Number(e.grossSalary) || 0);
         // amounts are worked out per day: a monthly rate is divided by the days in the month (Kanchan: by 30)
         const dayRate = isDaily ? rate : rate / monthlyDivisorFor(e, payroll, month);
-        const days = c.Present + 0.5 * c["Half day"];
+        const days = c.Present + 0.5 * c["Half day"] + 0.5 * (c.Medical || 0); // Medical = 50%
         const ot = m.casualOt !== undefined && m.casualOt !== "" ? Number(m.casualOt) || 0 : (otByEmp[e.id] || 0);
         const dAmt = Math.round(dayRate * days);
         const otAmt = Math.round((dayRate / OT_HOURS_PER_DAY) * ot);
