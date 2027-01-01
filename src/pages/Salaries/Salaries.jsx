@@ -327,8 +327,11 @@ export default function Salaries() {
     if (separateGroup !== "Giri") return null;
     const totalDays = casualRows.reduce((t, r) => t + (Number(r.days) || 0), 0);   // the Days column total (152 in the sheet)
     const amount = Math.round((totalDays / monthDaysFor(payroll, month)) * HIMAGIRI_PER_DAY);
-    return { employeeId: "himagiri", sno: casualRows.length + 1, name: HIMAGIRI_NAME, rate: "", days: "", ot: "", dAmt: "", otAmt: "", total: amount };
-  }, [separateGroup, casualRows, payroll, month]);
+    // a total typed by hand (double-click) wins; empty = automatic
+    const typed = entries.himagiri?.himagiriTotal;
+    const manual = typed !== undefined && typed !== null && typed !== "";
+    return { employeeId: "himagiri", sno: casualRows.length + 1, name: HIMAGIRI_NAME, rate: "", days: "", ot: "", dAmt: "", otAmt: "", total: manual ? Number(typed) : amount, manual };
+  }, [separateGroup, casualRows, payroll, month, entries]);
   const casualShown = useMemo(() => (himagiriRow ? [...casualRows, himagiriRow] : casualRows), [casualRows, himagiriRow]);
   const casualTotal = (k) => sumRows(casualShown, k);
 
@@ -427,6 +430,19 @@ export default function Salaries() {
   const savePaysheetP = async (id, n) => {
     if (n !== "" && n > workingDays) return setNotice({ type: "error", text: `P cannot be more than the working days (${workingDays}).` });
     try { await saveEntry(month, id, { bankDaysManual: n }); setNotice({ type: "", text: "" }); } catch (e) { fail(e); }
+  };
+
+  // Himagiri total: double-click to type your own value; clearing the box goes back to automatic
+  const [himDraft, setHimDraft] = useState(null); // null = not editing
+  useEffect(() => { setHimDraft(null); }, [month, separateGroup]);
+  const saveHimagiri = async () => {
+    const d = himDraft;
+    setHimDraft(null);
+    if (d === null) return;
+    const n = d === "" ? "" : Math.round(Number(d));
+    if (n !== "" && (!Number.isFinite(n) || n < 0)) return;
+    if ((n === "" && !himagiriRow.manual) || n === himagiriRow.total) return; // nothing changed
+    try { await saveEntry(month, "himagiri", { himagiriTotal: n }); setNotice({ type: "", text: "" }); } catch (e) { fail(e); }
   };
 
   // Casuals OT cell: double-click to edit
@@ -615,7 +631,23 @@ export default function Salaries() {
               <tr>
                 <td>{himagiriRow.sno}</td><td>{himagiriRow.name}</td>
                 <td /><td /><td /><td /><td />
-                <td className="num"><strong>{inr(himagiriRow.total)}</strong></td>
+                <td className="num">
+                  {himDraft !== null ? (
+                    <input
+                      className="cell-input" type="number" min="0" step="1" autoFocus
+                      value={himDraft}
+                      onChange={(e) => setHimDraft(e.target.value)}
+                      onWheel={(e) => e.target.blur()}
+                      onBlur={saveHimagiri}
+                      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setHimDraft(null); }}
+                    />
+                  ) : (
+                    <span className="adv-cell" onDoubleClick={() => setHimDraft(String(himagiriRow.total))}
+                      title={himagiriRow.manual ? "Typed by hand (clear it to go back to automatic)" : "Double-click to edit"}>
+                      <strong>{inr(himagiriRow.total)}</strong>
+                    </span>
+                  )}
+                </td>
               </tr>
             )}
             {casualRows.length === 0 && <tr><td colSpan={8} className="empty">No {separateGroup || "casual"} employees to show for this month yet.</td></tr>}

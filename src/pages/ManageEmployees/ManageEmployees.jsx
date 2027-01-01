@@ -154,7 +154,7 @@ export default function ManageEmployees() {
     ];
     const opts = {
       title: "Employee list", group: groupFilter === "all" ? "All" : groupFilter, unit: casualsGroup || unitFilter === "all" ? "All" : unitFilter,
-      columns, rows: rows.map((e, i) => ({ ...e, sno: i + 1 })), plain: true, compact: true,
+      columns, rows: rows.map((e, i) => ({ ...e, sno: i + 1 })), plain: true, centered: true,
     };
     try {
       if (kind === "pdf") await exportPdf(opts, "employees.pdf");

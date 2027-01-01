@@ -120,7 +120,7 @@ export async function exportXlsx(opts, filename) {
 export const PDF_LEFT_SPACE_MM = 25;   // empty space on the left  -> table starts further right
 export const PDF_TOP_SPACE_MM = 25;    // empty space at the top   -> on the first page AND on every following page
 // compact: true -> smaller text, tight cell padding and a table only as wide as its content (used for WAGES-ABS, which has many columns)
-export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null, totalHeaders = [], form25 = false, plain = false, pageSize = "a4" }) {
+export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null, totalHeaders = [], form25 = false, plain = false, pageSize = "a4", centered = false }) {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
 
@@ -129,8 +129,9 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   const doc = new jsPDF({ orientation: portrait ? "portrait" : "landscape", unit: "mm", format: pageSize });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const margin = 10;                  // right / bottom margin
-  const left = PDF_LEFT_SPACE_MM;     // table moved to the right
+  // centered: true -> same space on the left and right, headings centred, page numbers (employee list)
+  const margin = centered ? 18 : 10;                   // right / bottom margin
+  const left = centered ? margin : PDF_LEFT_SPACE_MM;  // otherwise the table is moved to the right (filing space)
   const topSpace = form25 ? 15 : PDF_TOP_SPACE_MM;   // Form 25 needs the room, so it uses less space on top
   const topStart = topSpace;  // space left on top
 
@@ -155,7 +156,8 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   if (!form25) headingLines({ title, monthText, group, unit }).forEach((line, i) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(i === 0 ? 14 : 11);
-    doc.text(String(line), left, y);
+    if (centered) doc.text(String(line), (left + pageW - margin) / 2, y, { align: "center" });
+    else doc.text(String(line), left, y);
     y += i === 0 ? 5 : 4.2;
   });
 
@@ -185,6 +187,14 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
     },
   });
 
+  if (centered) {
+    const pages = doc.getNumberOfPages();
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8);
+    for (let p = 1; p <= pages; p += 1) {
+      doc.setPage(p);
+      doc.text(`Page ${p} of ${pages}`, pageW / 2, pageH - 5, { align: "center" });
+    }
+  }
   if (plain) return doc;   // plain lists (employee list): no Total row, no signature lines
 
   // Prepared by (left) · Checked by (centre) · Authority (right), directly under the table.
