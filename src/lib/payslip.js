@@ -8,7 +8,7 @@ const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? 0 : Number(v));
 const roundTo10 = (n) => Math.round(n / 10) * 10;
 
 // -> { daysLabel, earnings: [{label, amount}], deductions: [{label, amount}], gross, totalDeductions, net }
-export function buildPayslip({ employee: e, counts, otHours, entry, workingDays, actualDays, snapshotRow, month }) {
+export function buildPayslip({ employee: e, counts, otHours, entry, workingDays, actualDays, snapshotRow, month, monthlyDivisor = PAY_DIVISOR }) {
   const c = counts || { Present: 0, "Half day": 0, Leave: 0, Absent: 0 };
 
   if (e.category === "Directors") {
@@ -28,7 +28,7 @@ export function buildPayslip({ employee: e, counts, otHours, entry, workingDays,
   if (e.category === "Casuals") {
     const isDaily = num(e.daySalary) > 0;
     const rate = isDaily ? num(e.daySalary) : (num(e.monthlySalary) > 0 ? num(e.monthlySalary) : num(e.grossSalary));
-    const dayRate = isDaily ? rate : rate / PAY_DIVISOR;
+    const dayRate = isDaily ? rate : rate / monthlyDivisor;
     const days = c.Present + 0.5 * c["Half day"];
     const ot = entry?.casualOt !== undefined && entry?.casualOt !== "" ? num(entry.casualOt) : num(otHours);
     const dAmt = Math.round(dayRate * days);

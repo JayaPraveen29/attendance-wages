@@ -38,7 +38,7 @@ export default function ActualAttendance() {
       const t = (out[id] = out[id] || { present: 0, leave: 0, absent: 0, holiday: 0, ot: 0 });
       const st = calcStatus(r.status);   // CL / EL count as LS, HD CL / HD EL as HD Leave
       if (st === "Present") t.present += 1;
-      else if (st === "Half day") t.present += 0.5;
+      else if (st === "Half day") { t.present += 0.5; t.leave += 0.5; } // no leave sanctioned: the other half is L
       else if (st === "HD Leave") { t.present += 0.5; t.leave += 0.5; }
       else if (st === "LS" || st === "Leave") t.leave += 1;
       else if (st === "Absent") t.absent += 1;

@@ -167,7 +167,7 @@ export default function EmployeeView({ employees }) {
             {hasLeaveButtons(emp) && <div className="stat leave"><div className="label">CL</div><div className="value">{clDays}</div></div>}
             {hasLeaveButtons(emp) && <div className="stat leave"><div className="label">EL</div><div className="value">{elDays}</div></div>}
             {hasLeaveButtons(emp) && counts.LS > 0 && <div className="stat leave"><div className="label">Leave sanctioned</div><div className="value">{counts.LS}</div></div>}
-            <div className="stat leave"><div className="label">Leave</div><div className="value">{counts.Leave}</div></div>
+            <div className="stat leave"><div className="label">Leave</div><div className="value">{counts.Leave + 0.5 * counts["Half day"]}</div></div>
             <div className="stat absent"><div className="label">Absent</div><div className="value">{counts.Absent}</div></div>
             <div className="stat absent"><div className="label">LP</div><div className="value">{lpDays}</div></div>
             {worker && <div className="stat"><div className="label">OT hours</div><div className="value">{otTotal}</div></div>}

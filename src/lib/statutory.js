@@ -19,10 +19,10 @@ import { useEffect, useMemo, useState } from "react";
 import { listenEmployees, isSeparateEmp } from "./employees";
 import { listenAttendanceDetails, countsByEmployee, usesLeaveSanctioned } from "./attendance";
 import {
-  DEFAULT_WORKING_DAYS, computeRow, listenPayrollMonth, listenEntries,
+  workingDaysFor, monthDaysFor, computeRow, listenPayrollMonth, listenEntries,
   epfCapFor, ESI_PAYSHEET_LIMIT, ptForSalary,
 } from "./payroll";
-import { datesOfMonth, daysInMonth } from "./dates";
+import { datesOfMonth } from "./dates";
 
 export const EPF_RATE_PCT = 0.12;
 export const FPF_RATE = 0.0833;
@@ -62,8 +62,7 @@ export function useStatutoryData(month) {
     return () => { u1(); u2(); u3(); };
   }, [month]);
 
-  const workingDays = payroll?.paysheetDays ?? DEFAULT_WORKING_DAYS;
-  const actualDays = payroll?.actualDays ?? (month ? daysInMonth(month) : 30);
+  const actualDays = month ? monthDaysFor(payroll, month) : 30;
 
   const calcs = useMemo(() => {
     const statusMap = {};
@@ -77,6 +76,7 @@ export function useStatutoryData(month) {
       .filter((e) => STATUTORY_CATEGORIES.includes(e.category))
       .filter((e) => e.active)
       .map((e) => {
+        const workingDays = workingDaysFor(e, payroll, month);   // Workers: days in month; Admin / Field: less Sundays
         const calc = computeRow({
           employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays,
           entry: { ...(entries[e.id] || {}), otHours: otByEmp[e.id] || 0 }, epfOn: "payable",
@@ -85,9 +85,9 @@ export function useStatutoryData(month) {
         const paidShown = staff ? Math.min(calc.paidDays, workingDays) : (calc.bankDays ?? 0);
         return { employee: e, calc, paidDays: paidShown, lpDays: Math.max(0, workingDays - paidShown) };
       });
-  }, [employees, attMap, entries, month, workingDays, actualDays]);
+  }, [employees, attMap, entries, month, payroll, actualDays]);
 
-  return { employees, calcs, entries, month, workingDays, error };
+  return { employees, calcs, entries, month, error };
 }
 
 // ---- EPF ----

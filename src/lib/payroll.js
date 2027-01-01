@@ -2,7 +2,8 @@ import {
   collection, doc, setDoc, onSnapshot, query, where, serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../firebase";
-import { usesLeaveSanctioned } from "./attendance";
+import { usesLeaveSanctioned, isSundayDate } from "./attendance";
+import { daysInMonth, datesOfMonth } from "./dates";
 
 // ---------------- rules ----------------
 // These follow the company paysheet (SIEC_WAGES_PAYSHEET_UNIT_II.xlsx):
@@ -25,9 +26,24 @@ import { usesLeaveSanctioned } from "./attendance";
 //     Bank gross           = ROUND(Paysheet per day * Bank days, 0)
 //     Bank                 = Bank gross - PT - EPF - ESI
 //     Cash                 = Total - Bank gross - Adv, rounded to nearest 10
-export const DEFAULT_WORKING_DAYS = 26;
+//
+// ---- Days in month / Working days ----
+//   Days in month : calendar days of the month (payroll.actualDays when typed by hand)
+//   Working days  : Workers (and every non Admin / Field category) = Days in month          (payroll.workerDays when typed by hand)
+//                   Admin / Field staff = calendar days - Sundays; holidays are NOT removed (payroll.staffDays when typed by hand)
+//   Casuals / Giri / Bihar with a monthly salary : salary / Days in month per day. Kanchan : salary / 30.
+export const sundaysInMonth = (month) => datesOfMonth(month).filter(isSundayDate).length;
+export const monthDaysFor = (payroll, month) => payroll?.actualDays ?? daysInMonth(month);
+export const workerDaysFor = (payroll, month) => payroll?.workerDays ?? monthDaysFor(payroll, month);
+export const staffDaysFor = (payroll, month) => payroll?.staffDays ?? daysInMonth(month) - sundaysInMonth(month);
+export const workingDaysFor = (employee, payroll, month) =>
+  (usesLeaveSanctioned(employee) ? staffDaysFor(payroll, month) : workerDaysFor(payroll, month));
+const isKanchan = (e) => String(e?.group || "").trim().toLowerCase() === "kanchan";
+export const monthlyDivisorFor = (employee, payroll, month) => (isKanchan(employee) ? PAY_DIVISOR : monthDaysFor(payroll, month));
 
-// Salary and OT are divided by the "Days in month" box of the Actual report (30 if none is given).
+export const DEFAULT_WORKING_DAYS = 26; // only used by the old pages/GiriBihar screen (not linked in the app)
+
+// Salary and OT are divided by the "Days in month" box (calendar days of the month unless typed by hand).
 // Working days is used for the paysheet per-day rate and LP.
 export const PAY_DIVISOR = 30;
 export const OT_HOURS_PER_DAY = 8;

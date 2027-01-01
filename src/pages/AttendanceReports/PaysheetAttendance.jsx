@@ -4,9 +4,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { listenEmployees } from "../../lib/employees";
 import { listenAttendanceDetails, STATUS_SHORT, usesLeaveSanctioned, calcStatus } from "../../lib/attendance";
-import { computeRow, DEFAULT_WORKING_DAYS, listenEntries, listenPayrollMonth } from "../../lib/payroll";
+import { computeRow, workingDaysFor, monthDaysFor, sundaysInMonth, listenEntries, listenPayrollMonth } from "../../lib/payroll";
 import { buildPaysheetAttendance } from "../../lib/paysheetAttendance";
-import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/dates";
+import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
 import { exportXlsx, exportPdf } from "../../lib/exportFile";
 import EmployeePicker, { NO_PICK, pickEmployees } from "../../components/EmployeePicker";
 import "../Attendance/Attendance.css";
@@ -37,12 +37,12 @@ export default function PaysheetAttendance() {
   }, [month]);
 
   const days = useMemo(() => (month ? datesOfMonth(month) : []), [month]);
-  const workingDays = payroll?.paysheetDays ?? DEFAULT_WORKING_DAYS;   // the "Working days" box of the Paysheet salary report
   const people = useMemo(() => pickEmployees(employees, pick).sort(byName), [employees, pick]);
 
   const rows = useMemo(() => {
     if (!month) return [];
-    const monthDays = daysInMonth(month);
+    const monthDays = monthDaysFor(payroll, month);
+    const sundays = sundaysInMonth(month);
     // the Actual attendance as entered, plus the counts the Paysheet salary report works from
     const statusMap = {};
     const ot = {};
@@ -58,17 +58,22 @@ export default function PaysheetAttendance() {
       const actual = {};
       days.forEach((d) => { actual[d] = statusMap[`${e.id}_${d}`]; });
       // Workers: P of the Paysheet salary report (the bank days). Everyone else is copied from Actual without adjusting.
+      // The muster roll shows Sundays as "S", so its own working days are the salary Working days less the Sundays.
+      // For workers (whose salary days include Sundays) the Sundays also come off P, so LP matches the salary report.
+      const salaryDays = workingDaysFor(e, payroll, month);
+      const musterDays = usesLeaveSanctioned(e) ? salaryDays : Math.max(0, salaryDays - sundays);
       let targetP = null;
       if (e.category === "Workers") {
-        targetP = computeRow({
-          employee: e, month, counts: counts[e.id], workingDays, payDays: monthDays,
+        const { bankDays } = computeRow({
+          employee: e, month, counts: counts[e.id], workingDays: salaryDays, payDays: monthDays,
           entry: { ...(entries[e.id] || {}), otHours: ot[e.id] || 0 }, epfOn: "payable",
-        }).bankDays;
+        });
+        targetP = Math.max(0, bankDays - sundays);
       }
-      const res = buildPaysheetAttendance({ dates: days, actual, targetP, workingDays, staff: usesLeaveSanctioned(e) });
+      const res = buildPaysheetAttendance({ dates: days, actual, targetP, workingDays: musterDays, staff: usesLeaveSanctioned(e) });
       return { e, ...res };
     });
-  }, [people, map, entries, workingDays, month, days]);
+  }, [people, map, entries, payroll, month, days]);
 
   const exportInfo = () => {
     const dayCols = days.map((d) => ({ header: String(Number(d.slice(8))), value: (r) => r.cells[d] }));

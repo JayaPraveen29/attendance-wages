@@ -25,3 +25,10 @@ td.cell.Absent { background: #fdecea; color: var(--error); }
 td.cell.Holiday { background: #eee9fa; color: #6b4fbb; }
 tr.today-row td { background: #fffaf0; }td.cell.Sunday { background: #f0f0f0; color: #777; }
 td.cell.Off { background: #f6f6f6; color: #aaa; }
+
+/* Month view: day number + day letter; S.No and Name stay in place while scrolling sideways (Name is never cut) */
+table.month th.day { text-align: center; line-height: 1.25; }
+table.month th:nth-child(1), table.month td:nth-child(1) { position: sticky; left: 0; z-index: 2; width: 48px; min-width: 48px; max-width: 48px; }
+table.month th:nth-child(2), table.month td:nth-child(2) { position: sticky; left: 48px; z-index: 2; white-space: nowrap; box-shadow: 1px 0 0 var(--border); }
+table.month tbody td:nth-child(-n+2) { background: var(--card-bg); }
+table.month tbody tr:hover td:nth-child(-n+2) { background: #f6faf8; }

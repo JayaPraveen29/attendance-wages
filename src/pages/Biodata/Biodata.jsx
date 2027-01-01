@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { listenEmployees, groupOf } from "../../lib/employees";
 import StaffFilters, { NO_FILTER, matchesFilter, noFilterChosen } from "../../components/StaffFilters";
+import { exportXlsx, exportPdf } from "../../lib/exportFile";
+import { todayStr } from "../../lib/dates";
 import "./Biodata.css";
 
 const dash = (v) => (v === undefined || v === null || v === "" ? "—" : v);
@@ -46,6 +48,21 @@ function downloadBlankForm() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// ---- PDF / Excel of the list table: same columns as on screen ----
+const text = (v) => (v === undefined || v === null || v === "" ? "-" : String(v));
+const LIST_COLUMNS = [
+  ["S.No", (e) => e.sno], ["Name", (e) => e.name], ["Gender", (e) => e.gender], ["Blood group", (e) => e.bloodGroup],
+  ["Date of birth", (e) => fmtDate(e.dob)], ["Phone", (e) => e.phone], ["Resi. Phone", (e) => e.residencePhone], ["Email", (e) => e.email],
+  ["Group", (e) => groupOf(e)], ["Unit", (e) => e.unit], ["Category", (e) => e.category], ["Designation", (e) => e.designation],
+  ["Date of joining", (e) => fmtDate(e.doj)], ["Aadhar", (e) => fmtAadhar(e.aadhar)], ["PAN", (e) => (e.pan || "").toUpperCase()],
+  ["Address", address], ["Bank name", (e) => e.bankName], ["Branch", (e) => e.branchName],
+  ["Account number", (e) => e.accountNumber], ["IFSC", (e) => e.ifsc],
+].map(([header, get]) => ({
+  header,
+  align: "left",
+  value: (e) => { if (header === "S.No") return e.sno; const v = text(get(e)); return v === "—" ? "-" : v; },
+}));
+
 function Item({ label, value }) {
   return <div><div className="bio-label">{label}</div><div className="bio-value">{dash(value)}</div></div>;
 }
@@ -64,6 +81,18 @@ export default function Biodata() {
   const matching = useMemo(() => employees.filter((e) => matchesFilter(e, filters)), [employees, filters]);
   const emp = matching.find((e) => e.id === empId);
 
+  // exports whoever the Group / Unit / Category dropdowns are showing
+  const exportList = async (fn, ext) => {
+    setError("");
+    const opts = {
+      title: "List of employees", monthText: "", group: filters.group || "All", unit: filters.unit || "All",
+      columns: LIST_COLUMNS, rows: matching.map((e, i) => ({ ...e, sno: i + 1 })),
+      plain: true, compact: true, pageSize: "a3", columnWidths: { Name: 34, Unit: 11, Aadhar: 22 },   // mm; these stay on one line
+    };
+    try { await fn(opts, `list-of-employees-${todayStr()}.${ext}`); }
+    catch (e) { setError(e.message); }
+  };
+
   return (
     <div className="page">
       <h1 className="no-print">List of employees</h1>
@@ -78,6 +107,12 @@ export default function Biodata() {
           </select>
         </label>
         <button className="btn secondary" onClick={() => window.print()} disabled={!emp}>Print</button>
+        {!emp && (
+          <>
+            <button className="btn secondary" onClick={() => exportList(exportPdf, "pdf")} disabled={!matching.length}>Download PDF</button>
+            <button className="btn secondary" onClick={() => exportList(exportXlsx, "xlsx")} disabled={!matching.length}>Export Excel</button>
+          </>
+        )}
         {noFilterChosen(filters) && !empId && (
           <button className="btn" onClick={downloadBlankForm}>Download blank biodata form</button>
         )}

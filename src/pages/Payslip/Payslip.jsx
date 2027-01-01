@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { listenEmployees, isCasualEmp, isSeparateEmp } from "../../lib/employees";
 import StaffFilters, { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
 import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
-import { listenEntries, listenPayrollMonth, DEFAULT_WORKING_DAYS } from "../../lib/payroll";
+import { listenEntries, listenPayrollMonth, workingDaysFor, monthDaysFor, monthlyDivisorFor } from "../../lib/payroll";
 import { buildPayslip } from "../../lib/payslip";
-import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/dates";
+import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
 import "./Payslip.css";
 
 // Whole rupees, Indian grouping; zero is left blank like the printed form (always = show 0 too)
@@ -81,8 +81,9 @@ export default function Payslip() {
     const snapshotRow = payroll?.finalized ? (payroll.snapshot || []).find((r) => r.employeeId === emp.id) : undefined;
     return buildPayslip({
       employee: emp, counts, otHours, entry: entries[emp.id],
-      workingDays: payroll?.paysheetDays ?? DEFAULT_WORKING_DAYS,
-      actualDays: payroll?.actualDays ?? daysInMonth(month),
+      workingDays: workingDaysFor(emp, payroll, month),
+      actualDays: monthDaysFor(payroll, month),
+      monthlyDivisor: monthlyDivisorFor(emp, payroll, month),
       snapshotRow, month,
     });
   }, [emp, attMap, entries, payroll, month]);
