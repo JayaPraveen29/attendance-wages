@@ -133,7 +133,7 @@ const CASUAL_CSV_COLUMNS = [
 ];
 
 // Himagiri: a fixed last line of the Giri paysheet only (no Rate / Days / OT, just a Total).
-//   Himagiri = (total of the Days column of all Giri people) / 30 x 1000, rounded to the rupee
+//   Himagiri = (total of the Days column of all Giri people) / Working days of the sheet x 1000, rounded to the rupee
 // Giri paysheet PDF: column widths in mm (the table is no longer stretched over the full page width)
 const GIRI_PDF_WIDTHS = { "S.No": 12, Name: 38, Rate: 19, Days: 15, OT: 15, "D.Amt": 19, "OT Amt": 18, Total: 20 };
 const HIMAGIRI_NAME = "Himagiri";
@@ -326,9 +326,9 @@ export default function Salaries() {
   const himagiriRow = useMemo(() => {
     if (separateGroup !== "Giri") return null;
     const totalDays = casualRows.reduce((t, r) => t + (Number(r.days) || 0), 0);   // the Days column total (152 in the sheet)
-    const amount = Math.round((totalDays / PAY_DIVISOR) * HIMAGIRI_PER_DAY);
+    const amount = Math.round((totalDays / monthDaysFor(payroll, month)) * HIMAGIRI_PER_DAY);
     return { employeeId: "himagiri", sno: casualRows.length + 1, name: HIMAGIRI_NAME, rate: "", days: "", ot: "", dAmt: "", otAmt: "", total: amount };
-  }, [separateGroup, casualRows]);
+  }, [separateGroup, casualRows, payroll, month]);
   const casualShown = useMemo(() => (himagiriRow ? [...casualRows, himagiriRow] : casualRows), [casualRows, himagiriRow]);
   const casualTotal = (k) => sumRows(casualShown, k);
 

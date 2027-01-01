@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listenEmployees, updateEmployee, validateEmployee, setEmployeeActive, deleteEmployee, CASUALS_GROUP, groupOf, isCasualEmp } from "../../lib/employees";
 import EmployeeForm from "../../components/EmployeeForm";
+import { exportXlsx, exportPdf } from "../../lib/exportFile";
 
 const UNITS = ["Unit 1", "Unit 2"];
 const CATEGORIES = ["Directors", "Admin Staff", "Field Staff", "Workers"]; // Casuals is a Group, not a Category
@@ -129,6 +130,38 @@ export default function ManageEmployees() {
     catch (e) { setNotice({ type: "error", text: e.message }); }
   };
 
+  // ---- PDF / Excel of the list on screen (same filters, same columns) ----
+  const download = async (kind) => {
+    const text = (header, get) => ({ header, value: get, align: "left" });
+    const money = (header, get) => ({ header, value: get });
+    const yes = (v) => (v ? "Yes" : "No");
+    const columns = [
+      money("S.No", (r) => r.sno),
+      text("Name", (e) => e.name || ""),
+      text("Group", (e) => groupOf(e) || ""),
+      text("Unit", (e) => e.unit || ""),
+      text("Category", (e) => e.category || ""),
+      text("Designation", (e) => e.designation || ""),
+      text("Phone", (e) => e.phone || ""),
+      text("Email", (e) => e.email || ""),
+      money("Salary", (e) => Number((isWorker(e) ? e.actualSalary ?? e.grossSalary : e.grossSalary) || 0)),
+      money("Paysheet", (e) => (isWorker(e) ? Number(e.statutorySalary || 0) : "")),
+      money("PT", (e) => (isWorker(e) ? Number(e.professionalTax || 0) : "")),
+      text("EPF", (e) => yes(e.epf)),
+      text("ESI", (e) => yes(e.esi)),
+      text("OT", (e) => (isWorker(e) ? yes(e.otApplicable !== false) : "")),
+      text("Status", (e) => (e.active ? "Active" : "Inactive")),
+    ];
+    const opts = {
+      title: "Employee list", group: groupFilter === "all" ? "All" : groupFilter, unit: casualsGroup || unitFilter === "all" ? "All" : unitFilter,
+      columns, rows: rows.map((e, i) => ({ ...e, sno: i + 1 })), plain: true, compact: true,
+    };
+    try {
+      if (kind === "pdf") await exportPdf(opts, "employees.pdf");
+      else await exportXlsx(opts, "employees.xlsx");
+    } catch (e) { setNotice({ type: "error", text: e.message }); }
+  };
+
   // ---- tick boxes + the action bar above the table ----
   const selected = rows.filter((e) => selectedIds.includes(e.id)); // only rows that are still visible
   const one = selected.length === 1 ? selected[0] : null;
@@ -197,6 +230,8 @@ export default function ManageEmployees() {
             <option value="all">All</option><option value="active">Active</option><option value="inactive">Inactive</option>
           </select>
         </label>
+        <button className="btn secondary" disabled={!rows.length} onClick={() => download("pdf")}>Download PDF</button>
+        <button className="btn secondary" disabled={!rows.length} onClick={() => download("xlsx")}>Export Excel</button>
       </div>
 
       {/* actions for the ticked rows; blanked out until a row is ticked */}

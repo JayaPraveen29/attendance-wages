@@ -32,7 +32,7 @@ const TWO_LINE_HEADERS = { "Paysheet salary": "Paysheet\nsalary", "Total deducti
 const headerText = (h) => TWO_LINE_HEADERS[h] || h;
 
 // ---------- Excel ----------
-export async function makeXlsx({ title, monthText, group, unit, columns, rows, totalHeaders = [], form25 = false, plain = false }) {
+export async function makeXlsx({ title, monthText, group, unit, columns, rows, totalHeaders = [], form25 = false, plain = false, yellowColumns = [] }) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Report");
@@ -85,6 +85,12 @@ export async function makeXlsx({ title, monthText, group, unit, columns, rows, t
   head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEEA" } }; });
 
   rows.forEach((r) => ws.addRow(columns.map((c) => c.value(r))));
+  // yellowColumns: 1-based column numbers filled yellow, heading included (Sundays in the attendance sheet)
+  yellowColumns.forEach((col) => {
+    for (let n = head.number; n <= head.number + rows.length; n += 1) {
+      ws.getCell(n, col).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFEB3B" } };
+    }
+  });
   if (!form25 && !plain) ws.addRow(totalsRow(columns, rows, true, totalHeaders)).font = { bold: true };   // Form 25 has no Total row
 
   if (form25) {

@@ -1,7 +1,7 @@
 // Month grid: one row per employee, one column per day (P / H / L / A), with PDF and Excel export.
 // Totals: a half day (H) is 0.5 P and 0.5 L, then L, A and OT hours (workers and casuals).
 import { useEffect, useMemo, useState } from "react";
-import { listenAttendanceDetails, STATUS_SHORT, calcStatus } from "../../lib/attendance";
+import { listenAttendanceDetails, STATUS_SHORT, calcStatus, isSundayDate } from "../../lib/attendance";
 import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
 import { exportXlsx } from "../../lib/exportFile";
 import { companyHeading, PDF_SIGNATURES } from "../../lib/exportFormat";
@@ -111,6 +111,10 @@ export default function MonthGrid({ employees }) {
         styles: { font: "helvetica", fontSize: 7.2, cellPadding: 1, halign: "center", lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0] },
         headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold", halign: "center", valign: "middle" },
         columnStyles,
+        didParseCell: (c) => {   // Sunday columns in yellow
+          const d = days[c.column.index - 2];
+          if (d && isSundayDate(d)) c.cell.styles.fillColor = [255, 235, 59];
+        },
       });
 
       let sy = doc.lastAutoTable.finalY + 16;
@@ -127,7 +131,7 @@ export default function MonthGrid({ employees }) {
   const downloadExcel = async () => {
     try {
       const { columns, rows, group, unit } = exportData();
-      await exportXlsx({ title: "Attendance", monthText: monthLabel(month), group, unit, columns, rows, plain: true }, `attendance-${month}.xlsx`);
+      await exportXlsx({ title: "Attendance", monthText: monthLabel(month), group, unit, columns, rows, plain: true, yellowColumns: days.flatMap((d, i) => (isSundayDate(d) ? [i + 3] : [])) }, `attendance-${month}.xlsx`);
     } catch (e) { setError(e.message); }
   };
 
@@ -152,7 +156,7 @@ export default function MonthGrid({ employees }) {
             <tr>
               <th>S.No</th>
               <th>Name</th>
-              {days.map((d) => <th key={d} className="day">{Number(d.slice(8))}<br />{dayLetter(d)}</th>)}
+              {days.map((d) => <th key={d} className={`day ${isSundayDate(d) ? "sunday-col" : ""}`}>{Number(d.slice(8))}<br />{dayLetter(d)}</th>)}
               <th className="num">P</th><th className="num">L</th><th className="num">A</th><th className="num">OT</th>
             </tr>
           </thead>
@@ -165,7 +169,7 @@ export default function MonthGrid({ employees }) {
                   <td>{e.name}</td>
                   {days.map((d) => {
                     const s = map[`${e.id}_${d}`]?.status;
-                    return <td key={d} className={`cell ${s ? s.replace(" ", "") : ""}`}>{s ? STATUS_SHORT[s] : ""}</td>;
+                    return <td key={d} className={`cell ${s ? s.replace(" ", "") : ""} ${isSundayDate(d) ? "sunday-col" : ""}`}>{s ? STATUS_SHORT[s] : ""}</td>;
                   })}
                   <td className="num">{num(t.present)}</td>
                   <td className="num">{t.leave}</td>

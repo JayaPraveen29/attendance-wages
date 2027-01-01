@@ -32,3 +32,5 @@ table.month th:nth-child(1), table.month td:nth-child(1) { position: sticky; lef
 table.month th:nth-child(2), table.month td:nth-child(2) { position: sticky; left: 48px; z-index: 2; white-space: nowrap; box-shadow: 1px 0 0 var(--border); }
 table.month tbody td:nth-child(-n+2) { background: var(--card-bg); }
 table.month tbody tr:hover td:nth-child(-n+2) { background: #f6faf8; }
+/* Sundays in yellow: By employee rows and Month columns */
+table.data tr.sunday-row td, table.data th.sunday-col, table.data td.sunday-col { background: #ffeb3b !important; color: #222; }

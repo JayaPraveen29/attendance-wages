@@ -2,7 +2,7 @@
 // Workers and Casuals also get an OT (hours) box for each day.
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, bulkStatusFor, statusesFor, statusLabel, hasLeaveButtons, isStatusOn, nextStatus } from "../../lib/attendance";
+import { listenAttendanceDetails, setAttendance, setOvertime, clearAttendance, bulkStatusFor, statusesFor, statusLabel, hasLeaveButtons, isStatusOn, nextStatus, isSundayDate } from "../../lib/attendance";
 import { thisMonth, datesOfMonth, dayLabel, todayStr } from "../../lib/dates";
 
 const MAX_DAYS = 92;
@@ -180,7 +180,7 @@ export default function EmployeeView({ employees }) {
                   const r = rec(d);
                   const cur = r?.status;
                   return (
-                    <tr key={d} className={d === today ? "today-row" : ""}>
+                    <tr key={d} className={[d === today ? "today-row" : "", isSundayDate(d) ? "sunday-row" : ""].join(" ").trim()}>
                       <td>{dayLabel(d)}{d === today && <> <span className="badge amber">Today</span></>}</td>
                       <td>
                         <div className="seg">
