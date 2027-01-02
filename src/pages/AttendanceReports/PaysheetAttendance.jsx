@@ -71,7 +71,7 @@ export default function PaysheetAttendance() {
         targetP = Math.max(0, bankDays - sundays);
       }
       const res = buildPaysheetAttendance({ dates: days, actual, targetP, workingDays: musterDays, staff: usesLeaveSanctioned(e) });
-      return { e, ...res };
+      return { emp: e, ...res };   // not "e": res.e is the ESI day count and would replace the employee
     });
   }, [people, map, entries, payroll, month, days]);
 
@@ -87,7 +87,7 @@ export default function PaysheetAttendance() {
     const data = rows.map((r, i) => {
       const cells = {};
       days.forEach((d) => { cells[d] = SHORT[r.cells[d].status] ?? ""; });
-      return { sno: i + 1, name: r.e.name, cells, p: r.p, cl: r.cl, el: r.el, m: r.m, e: r.e, lp: r.lp };
+      return { sno: i + 1, name: r.emp.name, cells, p: r.p, cl: r.cl, el: r.el, m: r.m, e: r.e, lp: r.lp };
     });
     const widths = { "Sl No": 9, Name: 30, P: 8, CL: 8, EL: 8, M: 7, E: 7, LP: 8 };
     days.forEach((d) => { widths[String(Number(d.slice(8)))] = 5.8; });
@@ -127,10 +127,10 @@ export default function PaysheetAttendance() {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ e, cells, p, cl, el, m, e: esi, lp }, i) => (
-              <tr key={e.id}>
+            {rows.map(({ emp, cells, p, cl, el, m, e: esi, lp }, i) => (
+              <tr key={emp.id}>
                 <td>{i + 1}</td>
-                <td>{e.name}</td>
+                <td>{emp.name}</td>
                 {days.map((d) => {
                   const c = cells[d];
                   return (
