@@ -8,7 +8,7 @@ import {
   PAY_DIVISOR, OT_HOURS_PER_DAY, computeRow, sumRows, reportDaysFor, monthlyDivisorFor,
   listenPayrollMonth, listenEntries, saveEntry, savePayrollMonth,
 } from "../../lib/payroll";
-import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
+import { thisMonth, datesOfMonth, daysInMonth, monthLabel } from "../../lib/dates";
 import { addTotals } from "../../lib/sectionTotals";
 import { exportXlsx, exportPdf, exportSectionsXlsx, exportSectionsPdf, totalsRow } from "../../lib/exportFile";
 import { companyHeading } from "../../lib/exportFormat";
@@ -256,13 +256,18 @@ export default function Salaries() {
   const isField = report === "fieldPaysheet";     // Field paysheet also has the ADV column (double-click to edit)
   const separate = isCasuals || isDirectors; // these two reports have their own tables, no days box
   // Day counts: each report has its own, saved on the month's payroll record (rules in lib/payroll.js)
-  const { days: actualDays, working: workingDays } = reportDaysFor(payroll, month, report);
+  // Kanchan: Days in month = calendar days. Working days (also the pay divisor) = the same, never above 30 (31 -> 30),
+  // unless typed by hand and saved; clearing the box goes back to automatic
+  const kanchanDays = payroll?.reportDays?.["sep:Kanchan"]?.working ?? Math.min(daysInMonth(month), PAY_DIVISOR);
+  const { days: actualDays, working: workingDays } = separateGroup === "Kanchan"
+    ? { days: daysInMonth(month), working: kanchanDays }
+    : reportDaysFor(payroll, month, report);
   // "Days in month" box is also shown for Casuals / Giri / Bihar (not Kanchan: fixed salary / 30)
   const casualDaysBox = isCasuals && separateGroup !== "Kanchan";
   // Both boxes are shown on every salary report; a box that does not change pay on that report is read-only.
   const monthEditable = isAbs || isActual || report === "paysheet" || casualDaysBox;
-  const workingEditable = isAbs || isActual || report === "paysheet" || isStaffReport;
-  const workingShown = isCasuals ? actualDays : workingDays;
+  const workingEditable = isAbs || isActual || report === "paysheet" || isStaffReport || separateGroup === "Kanchan";
+  const workingShown = casualDaysBox ? actualDays : workingDays;   // Kanchan: its own Working days
   const shownDays = isActual || casualDaysBox ? actualDays : workingDays;
   // attMap: `${employeeId}_${date}` -> { status, ot }
   const counts = useMemo(() => {
@@ -358,7 +363,8 @@ export default function Salaries() {
         const isDaily = Number(e.daySalary) > 0;
         const rate = isDaily ? Number(e.daySalary) : (Number(e.monthlySalary) > 0 ? Number(e.monthlySalary) : Number(e.actualSalary) > 0 ? Number(e.actualSalary) : Number(e.grossSalary) || 0);
         // amounts are worked out per day: a monthly rate is divided by the days in the month (Kanchan: by 30)
-        const dayRate = isDaily ? rate : rate / monthlyDivisorFor(e, reportDaysFor(payroll, month, separateGroup ? `sep:${separateGroup}` : "casuals").days);
+        const dayRate = isDaily ? rate : rate / (separateGroup === "Kanchan" ? kanchanDays
+          : monthlyDivisorFor(e, reportDaysFor(payroll, month, separateGroup ? `sep:${separateGroup}` : "casuals").days));
         const days = c.Present + 0.5 * c["Half day"] + 0.5 * (c.Medical || 0); // Medical = 50%
         const ot = m.casualOt !== undefined && m.casualOt !== "" ? Number(m.casualOt) || 0 : (otByEmp[e.id] || 0);
         const dAmt = Math.round(dayRate * days);

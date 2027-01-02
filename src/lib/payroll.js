@@ -41,6 +41,8 @@ export const sundaysInMonth = (month) => datesOfMonth(month).filter(isSundayDate
 //   until that report is saved once; those old fields are no longer written.
 const STAFF_DAY_REPORTS = ["adminPaysheet", "fieldPaysheet", "directors"];   // automatic Working days = month less Sundays
 export function reportDaysFor(payroll, month, report) {
+  // Kanchan: the calendar days of the month, never above 30 (28 -> 28, 29 -> 29, 30 -> 30, 31 -> 30); nothing typed or saved is used
+  if (report === "sep:Kanchan") { const n = Math.min(daysInMonth(month), PAY_DIVISOR); return { days: n, working: n }; }
   const own = payroll?.reportDays?.[report] || {};
   const staff = STAFF_DAY_REPORTS.includes(report);
   const days = (own.days !== undefined ? own.days : payroll?.actualDays) ?? daysInMonth(month);
@@ -52,7 +54,7 @@ export function reportDaysFor(payroll, month, report) {
 export const paysheetReportOf = (employee) =>
   ({ "Admin Staff": "adminPaysheet", "Field Staff": "fieldPaysheet", Casuals: "casuals" }[employee?.category] || "paysheet");
 const isKanchan = (e) => String(e?.group || "").trim().toLowerCase() === "kanchan";
-export const monthlyDivisorFor = (employee, days) => (isKanchan(employee) ? PAY_DIVISOR : days);
+export const monthlyDivisorFor = (employee, days) => (isKanchan(employee) ? Math.min(days, PAY_DIVISOR) : days);
 
 export const DEFAULT_WORKING_DAYS = 26; // only used by the old pages/GiriBihar screen (not linked in the app)
 
