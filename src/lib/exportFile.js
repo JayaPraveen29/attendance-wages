@@ -120,7 +120,7 @@ export async function exportXlsx(opts, filename) {
 export const PDF_LEFT_SPACE_MM = 25;   // empty space on the left  -> table starts further right
 export const PDF_TOP_SPACE_MM = 25;    // empty space at the top   -> on the first page AND on every following page
 // compact: true -> smaller text, tight cell padding and a table only as wide as its content (used for WAGES-ABS, which has many columns)
-export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null, totalHeaders = [], form25 = false, plain = false, pageSize = "a4", centered = false }) {
+export async function makePdf({ title, monthText, group, unit, columns, rows, orientation = "landscape", compact = false, columnWidths = null, totalHeaders = [], form25 = false, plain = false, pageSize = "a4", centered = false, evenGaps = false, centerHeaders = [] }) {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
 
@@ -164,18 +164,40 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
   // numbers shown the Indian way (1,30,000); text left as it is
   const show = (v) => (v === undefined || v === null ? "" : typeof v === "number" ? v.toLocaleString("en-IN") : String(v));
   const textHeaders = new Set(["Name", "S.No", "Bank Name", "Account number", "IFSC"]);
+  const body = rows.map((r) => cols.map((c) => show(c.value(r))));
+
+  // evenGaps: true -> each column is as wide as its longest entry, and the spare page width is shared
+  // equally, so the gap is the same in every column (employee list)
+  const fontSize = compact ? 7.2 : 8.5;
+  let evenWidths = null;
+  if (evenGaps) {
+    const SIDE = 2;   // space between the text and the column lines, on each side (mm)
+    const widest = (text, style) => {
+      doc.setFont("helvetica", style);
+      doc.setFontSize(fontSize);
+      return Math.max(...String(text).split("\n").map((line) => doc.getTextWidth(line)));
+    };
+    const natural = cols.map((c, i) => Math.max(widest(headerText(c.header), "bold"), ...body.map((r) => widest(r[i], "normal"))) + SIDE * 2);
+    const extra = (pageW - left - margin - natural.reduce((sum, w) => sum + w, 0)) / cols.length;
+    // very long entries (no spare width) -> leave it to the table to wrap them
+    if (extra >= 0) evenWidths = natural.map((w) => Math.floor((w + extra) * 100) / 100);
+  }
+
   autoTable(doc, {
     startY: y - 1,
     head: [cols.map((c) => headerText(c.header))],
-    body: rows.map((r) => cols.map((c) => show(c.value(r)))),
+    body,
     ...(form25 || plain ? {} : { foot: [totalsRow(cols, rows, false, totalHeaders).map(show)], showFoot: "lastPage" }),   // PDF: just "Total", no employee count (Form 25 has none)
     theme: "grid",
-    tableWidth: !plain && (compact || columnWidths) ? "wrap" : "auto",
+    tableWidth: evenWidths || (!plain && (compact || columnWidths)) ? "wrap" : "auto",
     margin: { left, right: margin, top: topSpace, bottom: 10 },   // top: space on pages after the first
-    styles: { font: "helvetica", fontSize: compact ? 7.2 : 8.5, cellPadding: compact ? { top: 1, bottom: 1, left: 1.2, right: 1.2 } : 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
+    styles: { font: "helvetica", fontSize, cellPadding: compact ? { top: 1, bottom: 1, left: 1.2, right: 1.2 } : evenGaps ? { top: 1.2, bottom: 1.2, left: 2, right: 2 } : 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
     headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold", halign: "center", valign: "middle" },
     footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold" },
-    columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: textHeaders.has(c.header) || c.align === "left" ? "left" : "right", ...(columnWidths?.[c.header] ? { cellWidth: columnWidths[c.header] } : {}) }])),
+    columnStyles: Object.fromEntries(cols.map((c, i) => [i, {
+      halign: centerHeaders.includes(c.header) ? "center" : textHeaders.has(c.header) || c.align === "left" ? "left" : "right",
+      ...(evenWidths ? { cellWidth: evenWidths[i] } : columnWidths?.[c.header] ? { cellWidth: columnWidths[c.header] } : {}),
+    }])),
     didParseCell: (d) => {
       // day columns (1 - 31) are narrow: almost no side padding, so "HCL" / "HEL" stay on one line
       if (/^\d{1,2}$/.test(cols[d.column.index].header)) {
