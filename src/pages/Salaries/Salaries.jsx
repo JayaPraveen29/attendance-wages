@@ -153,6 +153,7 @@ const ALL_SECTIONS = [
   { title: "SIEC Directors", report: "directors", match: (e) => sameGroup(e, "SIEC") },
   ...unitSections("SIEC"),
   ...unitSections("ST"),
+  { title: "IFPL Directors", report: "directors", match: (e) => sameGroup(e, "IFPL") },
   { title: "IFPL Field Staff Paysheet", report: "fieldPaysheet", match: (e) => sameGroup(e, "IFPL") },
   { title: "Bihar", report: "sep:Bihar", match: (e) => sameGroup(e, "Bihar") },
   { title: "Casuals", report: "casuals", match: () => true },
