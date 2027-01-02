@@ -9,6 +9,7 @@ import {
   listenPayrollMonth, listenEntries, saveEntry, savePayrollMonth,
 } from "../../lib/payroll";
 import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
+import { addTotals } from "../../lib/sectionTotals";
 import { exportXlsx, exportPdf, exportSectionsXlsx, exportSectionsPdf, totalsRow } from "../../lib/exportFile";
 import { companyHeading } from "../../lib/exportFormat";
 import DaysCell from "../../components/DaysCell";
@@ -144,9 +145,9 @@ const HIMAGIRI_PER_DAY = 1000;
 const sameGroup = (e, g) => String(e.group || "").trim().toUpperCase() === g.toUpperCase();
 const inUnit = (e, n) => String(e.unit || "").match(/\d+/)?.[0] === String(n);
 const unitSections = (g) => [
-  { title: `${g} Unit-1 Admin Staff`, report: "adminPaysheet", match: (e) => sameGroup(e, g) && inUnit(e, 1) },
-  { title: `${g} Unit-2 Field Staff`, report: "fieldPaysheet", match: (e) => sameGroup(e, g) && inUnit(e, 2) },
-  { title: `${g} Unit-2 Paysheet`, report: "paysheet", match: (e) => sameGroup(e, g) && inUnit(e, 2) },
+  { title: `${g} Unit 1 Admin Staff`, unit: `${g} Unit 1`, report: "adminPaysheet", match: (e) => sameGroup(e, g) && inUnit(e, 1) },
+  { title: `${g} Unit 2 Field Staff`, unit: `${g} Unit 2`, report: "fieldPaysheet", match: (e) => sameGroup(e, g) && inUnit(e, 2) },
+  { title: `${g} Unit 2 Workers`, unit: `${g} Unit 2`, report: "paysheet", match: (e) => sameGroup(e, g) && inUnit(e, 2) },
 ];
 const ALL_SECTIONS = [
   { title: "SIEC Directors", report: "directors", match: (e) => sameGroup(e, "SIEC") },
@@ -406,10 +407,10 @@ export default function Salaries() {
 
   // ---- All employees: every table, built with the same rules as the single reports ----
   const isAll = report === "all";
-  const allSections = !isAll ? [] : ALL_SECTIONS.map((sec) => {
+  const allSections = !isAll ? [] : addTotals(ALL_SECTIONS.map((sec) => {
     const group = SEPARATE_REPORTS[sec.report];
     const list = (group ? allEmployees : regularEmployees).filter(sec.match);
-    const out = { title: sec.title, totalHeaders: [] };
+    const out = { title: sec.title, report: sec.report, unit: sec.unit, totalHeaders: [] };
     if (sec.report === "directors") return { ...out, columns: DIRECTOR_CSV_COLUMNS, rows: buildDirectorRows(list) };
     if (sec.report === "casuals" || group) {
       const people = buildCasualRows(list, group);
@@ -421,7 +422,7 @@ export default function Salaries() {
       : STAFF_REPORTS[sec.report] ? STAFF_PAYSHEET_CSV_COLUMNS(staffDaysFor(payroll, month), sec.report === "fieldPaysheet")
       : PAYSHEET_CSV_COLUMNS(workerDaysFor(payroll, month));
     return { ...out, columns, rows: data };
-  });
+  }));
   // active employees that none of the tables covers (shown on screen, so nobody is missed)
   const notListed = isAll ? allEmployees.filter((e) => e.active && !ALL_SECTIONS.some((sec) => inSection(sec, e))) : [];
   const allOpts = () => ({ monthText: `Salaries and wages for the month of ${monthLabel(month)}`, sections: allSections });
@@ -656,7 +657,7 @@ export default function Salaries() {
         )}
         {allSections.map((sec) => {
           const cols = sec.columns.filter((c) => !["Bank Name", "Account number", "IFSC"].includes(c.header));
-          const cls = (c) => (c.header === "S.No" || c.header === "Name" ? undefined : "num");
+          const cls = (c) => (["S.No", "Name", "", "Particulars"].includes(c.header) ? undefined : "num");
           const cell = (v) => (typeof v === "number" ? inr(v) : v);
           return (
             <section key={sec.title}>
@@ -665,11 +666,11 @@ export default function Salaries() {
                 <table className="data pay">
                   <thead><tr>{cols.map((c, i) => <th key={i} className={cls(c)}>{c.header}</th>)}</tr></thead>
                   <tbody>
-                    {sec.rows.map((r) => <tr key={r.employeeId}>{cols.map((c, i) => <td key={i} className={cls(c)}>{cell(c.value(r))}</td>)}</tr>)}
+                    {sec.rows.map((r) => <tr key={r.employeeId} style={sec.summary ? { fontWeight: 700 } : undefined}>{cols.map((c, i) => <td key={i} className={cls(c)}>{cell(c.value(r))}</td>)}</tr>)}
                     {sec.rows.length === 0 && <tr><td colSpan={cols.length} className="empty">No employees to show for this month yet.</td></tr>}
                   </tbody>
-                  {sec.rows.length > 0 && (
-                    <tfoot><tr>{totalsRow(cols, sec.rows, true, sec.totalHeaders).map((v, i) => <td key={i} className={cls(cols[i])}>{cell(v)}</td>)}</tr></tfoot>
+                  {!sec.summary && sec.rows.length > 0 && (
+                    <tfoot><tr>{totalsRow(cols, sec.rows, true, sec.totalHeaders, "Sub-total").map((v, i) => <td key={i} className={cls(cols[i])}>{cell(v)}</td>)}</tr></tfoot>
                   )}
                 </table>
               </div>

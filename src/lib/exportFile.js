@@ -9,13 +9,13 @@ import { headingLines, companyHeading, form25Heading, FORM25_ABBREVIATIONS, PDF_
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : Number(v));
 
 // ["Total", "", 1200, ...] -- "Total" label in the first text column, sums under TOTAL_HEADERS
-export function totalsRow(columns, rows, showCount = true, extraTotals = []) {
+export function totalsRow(columns, rows, showCount = true, extraTotals = [], label = "Total") {
   return columns.map((c, i) => {
     if (TOTAL_HEADERS.has(c.header) || extraTotals.includes(c.header)) {
       const sum = rows.reduce((t, r) => t + (isNaN(num(c.value(r))) ? 0 : num(c.value(r))), 0);
       return Math.round(sum * 100) / 100;
     }
-    return i === 1 ? (showCount ? `Total (${rows.length})` : "Total") : "";
+    return i === 1 ? (showCount ? `${label} (${rows.length})` : label) : "";
   });
 }
 
@@ -295,15 +295,15 @@ export async function makeSectionsXlsx({ monthText, sections }) {
   const widths = [];
   [companyHeading("All").name, monthText].forEach((line) => { ws.addRow([line]).font = { bold: true, size: 13 }; });
 
-  sections.forEach(({ title, columns, rows, totalHeaders = [] }) => {
+  sections.forEach(({ title, columns, rows, totalHeaders = [], summary = false }) => {
     ws.addRow([]);
     ws.addRow([title]).font = { bold: true, size: 12 };
     const head = ws.addRow(columns.map((c) => headerText(c.header)));
     head.font = { bold: true };
     head.alignment = { wrapText: true, vertical: "middle" };
     head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEEA" } }; });
-    rows.forEach((r) => ws.addRow(columns.map((c) => c.value(r))));
-    ws.addRow(totalsRow(columns, rows, true, totalHeaders)).font = { bold: true };
+    rows.forEach((r) => { const row = ws.addRow(columns.map((c) => c.value(r))); if (summary) row.font = { bold: true }; });
+    if (!summary && rows.length) ws.addRow(totalsRow(columns, rows, true, totalHeaders, "Sub-total")).font = { bold: true };
     columns.forEach((c, i) => {
       const longest = Math.max(...headerText(c.header).split("\n").map((l) => l.length), ...rows.map((r) => String(c.value(r) ?? "").length));
       widths[i] = Math.min(40, Math.max(widths[i] || 8, longest + 2));
@@ -328,7 +328,7 @@ export async function makeSectionsPdf({ monthText, sections }) {
   doc.text(monthText, (left + pageW - right) / 2, top + 6, { align: "center" });
   let y = top + 14;
 
-  sections.forEach(({ title, columns, rows, totalHeaders = [] }) => {
+  sections.forEach(({ title, columns, rows, totalHeaders = [], summary = false }) => {
     const cols = columns.filter((c) => !PDF_SKIP_HEADERS.has(c.header));
     if (y > pageH - 40) { doc.addPage(); y = top; }   // keep the title with the start of its table
     doc.setFont("helvetica", "bold"); doc.setFontSize(11);
@@ -337,13 +337,15 @@ export async function makeSectionsPdf({ monthText, sections }) {
       startY: y + 2,
       head: [cols.map((c) => headerText(c.header))],
       body: rows.length ? rows.map((r) => cols.map((c) => show(c.value(r)))) : [[{ content: "No employees", colSpan: cols.length }]],
-      ...(rows.length ? { foot: [totalsRow(cols, rows, false, totalHeaders).map(show)], showFoot: "lastPage" } : {}),
+      ...(rows.length && !summary ? { foot: [totalsRow(cols, rows, false, totalHeaders, "Sub-total").map(show)], showFoot: "lastPage" } : {}),
       theme: "grid",
       margin: { left, right, top, bottom: 10 },
-      styles: { font: "helvetica", fontSize: 7.2, cellPadding: 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
+      styles: { font: "helvetica", fontStyle: summary ? "bold" : "normal", fontSize: 7.2, cellPadding: 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
       headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold", halign: "center", valign: "middle" },
       footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold" },
-      columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: c.header === "Name" || c.header === "S.No" ? "left" : "right", ...(c.header === "S.No" ? { cellWidth: 10 } : c.header === "Name" ? { cellWidth: 40 } : {}) }])),
+      columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: ["Name", "S.No", "Particulars"].includes(c.header) ? "left" : "right", ...(c.header === "S.No" || c.header === "" ? { cellWidth: 10 } : c.header === "Name" || c.header === "Particulars" ? { cellWidth: 40 } : {}) }])),
+      // Sub-total figures sit on the right, under their columns
+      didParseCell: (d) => { if (d.section === "foot" && d.column.index > 1) d.cell.styles.halign = "right"; },
     });
     y = doc.lastAutoTable.finalY + 10;
   });
