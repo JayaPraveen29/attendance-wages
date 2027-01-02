@@ -9,7 +9,7 @@ import {
   listenPayrollMonth, listenEntries, saveEntry, savePayrollMonth,
 } from "../../lib/payroll";
 import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
-import { exportXlsx, exportPdf } from "../../lib/exportFile";
+import { exportXlsx, exportPdf, exportSectionsXlsx, exportSectionsPdf, totalsRow } from "../../lib/exportFile";
 import { companyHeading } from "../../lib/exportFormat";
 import DaysCell from "../../components/DaysCell";
 import { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
@@ -115,6 +115,7 @@ const CATEGORY_OPTIONS = [
   { value: "directors", label: "Directors - Paysheet" },
   { value: "casuals", label: "Casuals - Paysheet" },
   ...SEPARATE_GROUPS.map((g) => ({ value: `sep:${g}`, label: `${g} - Paysheet` })),
+  { value: "all", label: "All employees" },
 ].sort((a, b) => a.label.localeCompare(b.label));
 
 // Group and Unit dropdowns (the Category dropdown has been removed from this page)
@@ -138,6 +139,36 @@ const CASUAL_CSV_COLUMNS = [
 const GIRI_PDF_WIDTHS = { "S.No": 12, Name: 38, Rate: 19, Days: 15, OT: 15, "D.Amt": 19, "OT Amt": 18, Total: 20 };
 const HIMAGIRI_NAME = "Himagiri";
 const HIMAGIRI_PER_DAY = 1000;
+
+// "All employees" report: these tables, in this order.
+const sameGroup = (e, g) => String(e.group || "").trim().toUpperCase() === g.toUpperCase();
+const inUnit = (e, n) => String(e.unit || "").match(/\d+/)?.[0] === String(n);
+const unitSections = (g) => [
+  { title: `${g} Unit-1 Admin Staff`, report: "adminPaysheet", match: (e) => sameGroup(e, g) && inUnit(e, 1) },
+  { title: `${g} Unit-2 Field Staff`, report: "fieldPaysheet", match: (e) => sameGroup(e, g) && inUnit(e, 2) },
+  { title: `${g} Unit-2 Paysheet`, report: "paysheet", match: (e) => sameGroup(e, g) && inUnit(e, 2) },
+];
+const ALL_SECTIONS = [
+  { title: "SIEC Directors", report: "directors", match: (e) => sameGroup(e, "SIEC") },
+  ...unitSections("SIEC"),
+  ...unitSections("ST"),
+  { title: "IFPL Field Staff Paysheet", report: "fieldPaysheet", match: (e) => sameGroup(e, "IFPL") },
+  { title: "Bihar", report: "sep:Bihar", match: (e) => sameGroup(e, "Bihar") },
+  { title: "Casuals", report: "casuals", match: () => true },
+  { title: "Wages - Combined", report: "abs", match: () => true },
+  { title: "Giri", report: "sep:Giri", match: (e) => sameGroup(e, "Giri") },
+  { title: "Kanchan", report: "sep:Kanchan", match: (e) => sameGroup(e, "Kanchan") },
+];
+// would this employee be looked at by this table? (pay is not considered here)
+const inSection = ({ report, match }, e) => {
+  if (!match(e)) return false;
+  if (SEPARATE_REPORTS[report]) return true;
+  if (isSeparateEmp(e)) return false;
+  if (report === "directors") return e.category === "Directors";
+  if (report === "casuals") return e.category === "Casuals";
+  if (report === "adminPaysheet" && e.category === "Workers" && e.workerAdmin === true) return true;
+  return e.category === (STAFF_REPORTS[report]?.category || "Workers");
+};
 
 // Directors paysheet: S.No, Name, Income, TDS, Others
 const DIRECTOR_CSV_COLUMNS = [
@@ -267,11 +298,13 @@ export default function Salaries() {
   const merged = (id) => ({ ...(entries[id] || {}), ...(drafts[id] || {}) });
 
   // Actual and Paysheet salary reports list Workers; the Admin / Field salary paysheets list Admin Staff / Field Staff (same paysheet logic)
-  const staffCategory = STAFF_REPORTS[report]?.category || "Workers";
   // The Paysheet salary calculation is the only place EPF / ESI / PT are worked out (EPF on Salary payable).
   // The Actual salary report does NOT calculate them: it copies EPF, ESI, PT (and the Bank / deduction figures that follow
   // from them) straight from the Paysheet calculation of the same employee.
-  const rows = useMemo(() => {
+  const buildRows = (report, employees) => {
+    const staffCategory = STAFF_REPORTS[report]?.category || "Workers";
+    const isActual = report === "actual", isField = report === "fieldPaysheet", isStaffReport = !!STAFF_REPORTS[report];
+    const workingDays = isStaffReport ? staffDaysFor(payroll, month) : workerDaysFor(payroll, month);
     // Worker cum Admin: a Worker who is ALSO listed in the Admin salary paysheet, on the Paysheet salary
     const isAdminReport = report === "adminPaysheet";
     const isWorkerAdmin = (e) => isAdminReport && e.category === "Workers" && e.workerAdmin === true;
@@ -305,7 +338,8 @@ export default function Salaries() {
       // a person whose Total is 0 (nothing earned, no salary payable, no advance) is not listed in the report
       .filter((r) => !(r.totalEarnings === 0 && !(r.bankGross > 0) && !(Number(r.advance) > 0)))
       .sort(byName);
-  }, [employees, counts, clElByEmp, isStaffReport, otByEmp, entries, drafts, workingDays, actualDays, month, staffCategory, isActual, isAbs, isField, report, payroll]);
+  };
+  const rows = useMemo(() => buildRows(report, employees), [employees, counts, clElByEmp, otByEmp, entries, drafts, month, report, payroll]);
 
   const total = (k) => sumRows(rows, k);
 
@@ -315,7 +349,7 @@ export default function Salaries() {
   //   OT     = OT hours: typed here (double-click), otherwise the OT hours from Attendance
   //   D.Amt  = day rate x Days        OT Amt = day rate / 8 x OT      Total = D.Amt + OT Amt, rounded to the nearest 10 (6,405 -> 6,410, 6,404 -> 6,400)
   //            (day rate = Rate; a monthly Rate is divided by Days in month, for Kanchan by 30)
-  const casualRows = useMemo(() => (
+  const buildCasualRows = (employees, separateGroup) => (
     employees
       .filter((e) => (separateGroup || e.category === "Casuals") && e.active)
       .sort(byName)
@@ -334,9 +368,10 @@ export default function Salaries() {
       })
       .filter((r) => r.total !== 0)                               // nothing earned -> not listed
       .map((r, i) => ({ ...r, sno: i + 1 }))
-  ), [employees, separateGroup, counts, otByEmp, entries, drafts, payroll, month]);
+  );
+  const casualRows = useMemo(() => buildCasualRows(employees, separateGroup), [employees, separateGroup, counts, otByEmp, entries, drafts, payroll, month]);
   // Giri paysheet only: the fixed Himagiri line after the last employee (Total column only)
-  const himagiriRow = useMemo(() => {
+  const buildHimagiri = (casualRows, separateGroup) => {
     if (separateGroup !== "Giri") return null;
     const totalDays = casualRows.reduce((t, r) => t + (Number(r.days) || 0), 0);   // the Days column total (152 in the sheet)
     const amount = Math.round((totalDays / monthDaysFor(payroll, month)) * HIMAGIRI_PER_DAY);
@@ -344,14 +379,15 @@ export default function Salaries() {
     const typed = entries.himagiri?.himagiriTotal;
     const manual = typed !== undefined && typed !== null && typed !== "";
     return { employeeId: "himagiri", sno: casualRows.length + 1, name: HIMAGIRI_NAME, rate: "", days: "", ot: "", dAmt: "", otAmt: "", total: manual ? Number(typed) : amount, manual };
-  }, [separateGroup, casualRows, payroll, month, entries]);
+  };
+  const himagiriRow = useMemo(() => buildHimagiri(casualRows, separateGroup), [separateGroup, casualRows, payroll, month, entries]);
   const casualShown = useMemo(() => (himagiriRow ? [...casualRows, himagiriRow] : casualRows), [casualRows, himagiriRow]);
   const casualTotal = (k) => sumRows(casualShown, k);
 
   // ---- Directors paysheet ---- (no attendance, no OT)
   //   Income = the salary entered on the employee      TDS, Others = typed here (double-click), saved per month (deductions)
   //   Total  = Income - TDS - Others
-  const directorRows = useMemo(() => (
+  const buildDirectorRows = (employees) => (
     employees
       .filter((e) => e.category === "Directors" && e.active)
       .sort(byName)
@@ -364,8 +400,31 @@ export default function Salaries() {
       })
       .filter((r) => r.total !== 0)                               // nothing to pay -> not listed
       .map((r, i) => ({ ...r, sno: i + 1 }))
-  ), [employees, entries, drafts]);
+  );
+  const directorRows = useMemo(() => buildDirectorRows(employees), [employees, entries, drafts]);
   const directorTotal = (k) => sumRows(directorRows, k);
+
+  // ---- All employees: every table, built with the same rules as the single reports ----
+  const isAll = report === "all";
+  const allSections = !isAll ? [] : ALL_SECTIONS.map((sec) => {
+    const group = SEPARATE_REPORTS[sec.report];
+    const list = (group ? allEmployees : regularEmployees).filter(sec.match);
+    const out = { title: sec.title, totalHeaders: [] };
+    if (sec.report === "directors") return { ...out, columns: DIRECTOR_CSV_COLUMNS, rows: buildDirectorRows(list) };
+    if (sec.report === "casuals" || group) {
+      const people = buildCasualRows(list, group);
+      const him = buildHimagiri(people, group);
+      return { ...out, columns: CASUAL_CSV_COLUMNS, totalHeaders: ["Days"], rows: him ? [...people, him] : people };
+    }
+    const data = buildRows(sec.report, list).map((r, i) => ({ ...r, sno: i + 1 }));
+    const columns = sec.report === "abs" ? ABS_CSV_COLUMNS(actualDays, workerDaysFor(payroll, month))
+      : STAFF_REPORTS[sec.report] ? STAFF_PAYSHEET_CSV_COLUMNS(staffDaysFor(payroll, month), sec.report === "fieldPaysheet")
+      : PAYSHEET_CSV_COLUMNS(workerDaysFor(payroll, month));
+    return { ...out, columns, rows: data };
+  });
+  // active employees that none of the tables covers (shown on screen, so nobody is missed)
+  const notListed = isAll ? allEmployees.filter((e) => e.active && !ALL_SECTIONS.some((sec) => inSection(sec, e))) : [];
+  const allOpts = () => ({ monthText: `Salaries and wages for the month of ${monthLabel(month)}`, sections: allSections });
 
   // ---- editing ----
   const setDraft = (id, k, v) => setDrafts((d) => ({ ...d, [id]: { ...(d[id] || {}), [k]: v } }));
@@ -423,10 +482,12 @@ export default function Salaries() {
     return { name, opts: { title: report === "actual" || isPlainPaysheet || isAbs || isStaffReport || isDirectors ? "" : title, orientation: isCasuals || isDirectors ? "portrait" : "landscape", compact: isAbs, totalHeaders: isCasuals ? ["Days"] : [], columnWidths: separateGroup === "Giri" ? GIRI_PDF_WIDTHS : undefined, monthText, group: separateGroup || filters.group || "All", unit: separateGroup ? "All" : filters.unit || "All", columns, rows: data } };
   };
   const exportExcel = async () => {
+    if (isAll) { try { await exportSectionsXlsx(allOpts(), `all-employees-${month}.xlsx`); } catch (e) { fail(e); } return; }
     const { name, opts } = exportInfo();
     try { await exportXlsx(opts, `${name}-${month}.xlsx`); } catch (e) { fail(e); }
   };
   const downloadPdf = async () => {
+    if (isAll) { try { await exportSectionsPdf(allOpts(), `all-employees-${month}.pdf`); } catch (e) { fail(e); } return; }
     const { name, opts } = exportInfo();
     try { await exportPdf(opts, `${name}-${month}.pdf`); } catch (e) { fail(e); }
   };
@@ -526,7 +587,7 @@ export default function Salaries() {
             {CATEGORY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
-        {!separateGroup && (
+        {!separateGroup && !isAll && (
           <>
             <label className="field">Group
               <select className="staff-filter" value={filters.group}
@@ -561,11 +622,11 @@ export default function Salaries() {
             onKeyDown={(e) => { if (e.key === "Enter") saveDays(); }} />
         </label>
         {(monthEditable || workingEditable) && <button className="btn" onClick={saveDays} disabled={wdDraft === null && adDraft === null}>Save</button>}
-        <button className="btn secondary" onClick={downloadPdf} disabled={!(isDirectors ? directorRows : isCasuals ? casualShown : rows).length}>Download PDF</button>
-        <button className="btn secondary" onClick={exportExcel} disabled={!(isDirectors ? directorRows : isCasuals ? casualShown : rows).length}>Export Excel</button>
+        <button className="btn secondary" onClick={downloadPdf} disabled={!(isAll ? allSections.some((x) => x.rows.length) : (isDirectors ? directorRows : isCasuals ? casualShown : rows).length)}>Download PDF</button>
+        <button className="btn secondary" onClick={exportExcel} disabled={!(isAll ? allSections.some((x) => x.rows.length) : (isDirectors ? directorRows : isCasuals ? casualShown : rows).length)}>Export Excel</button>
       </div>
 
-      {!separate && rows.length > 0 && (
+      {!separate && !isAll && rows.length > 0 && (
         <div className="stats no-print">
           <div className="stat"><div className="label">Employees</div><div className="value">{rows.length}</div></div>
           <div className="stat"><div className="label">Total earnings</div><div className="value">₹{inr(total("totalEarnings"))}</div></div>
@@ -575,16 +636,48 @@ export default function Salaries() {
       )}
 
       {/* company heading (SIEC / ST) when that Group is chosen; also prints above the report */}
-      {!separateGroup && companyHeading(filters.group, filters.unit) && (
+      {!separateGroup && !isAll && companyHeading(filters.group, filters.unit) && (
         <div className="company-head">
           <div className="company-name">{companyHeading(filters.group, filters.unit).name}</div>
           {companyHeading(filters.group, filters.unit).address.map((line) => <div key={line}>{line}</div>)}
         </div>
       )}
 
-      <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `${separateGroup ? `${separateGroup} paysheet` : "Casuals paysheet"} — ${monthLabel(month)}` : isAbs ? `Workers wages for the month of ${monthLabel(month)} (days in month: ${actualDays}, working days: ${workingDays})` : `${report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isActual ? "days" : "working days"}: ${shownDays})`}</h2>
+      {!isAll && <h2 className="print-only">{isDirectors ? `Directors paysheet — ${monthLabel(month)}` : isCasuals ? `${separateGroup ? `${separateGroup} paysheet` : "Casuals paysheet"} — ${monthLabel(month)}` : isAbs ? `Workers wages for the month of ${monthLabel(month)} (days in month: ${actualDays}, working days: ${workingDays})` : `${report === "actual" ? "Actual salary report" : STAFF_REPORTS[report] ? STAFF_REPORTS[report].title : "Paysheet salary report"} — ${monthLabel(month)} (${isActual ? "days" : "working days"}: ${shownDays})`}</h2>}
 
-      {isDirectors ? (
+      {isAll ? (
+      <>
+        <div className="company-head">
+          <div className="company-name">{companyHeading("All").name}</div>
+          <div>Salaries and wages for the month of {monthLabel(month)}</div>
+        </div>
+        {notListed.length > 0 && (
+          <div className="msg error no-print">Not in any table below: {notListed.map((e) => `${e.name} (${[groupOf(e), e.unit, e.category].filter(Boolean).join(", ")})`).join("; ")}</div>
+        )}
+        {allSections.map((sec) => {
+          const cols = sec.columns.filter((c) => !["Bank Name", "Account number", "IFSC"].includes(c.header));
+          const cls = (c) => (c.header === "S.No" || c.header === "Name" ? undefined : "num");
+          const cell = (v) => (typeof v === "number" ? inr(v) : v);
+          return (
+            <section key={sec.title}>
+              <h3>{sec.title}</h3>
+              <div className="table-wrap">
+                <table className="data pay">
+                  <thead><tr>{cols.map((c, i) => <th key={i} className={cls(c)}>{c.header}</th>)}</tr></thead>
+                  <tbody>
+                    {sec.rows.map((r) => <tr key={r.employeeId}>{cols.map((c, i) => <td key={i} className={cls(c)}>{cell(c.value(r))}</td>)}</tr>)}
+                    {sec.rows.length === 0 && <tr><td colSpan={cols.length} className="empty">No employees to show for this month yet.</td></tr>}
+                  </tbody>
+                  {sec.rows.length > 0 && (
+                    <tfoot><tr>{totalsRow(cols, sec.rows, true, sec.totalHeaders).map((v, i) => <td key={i} className={cls(cols[i])}>{cell(v)}</td>)}</tr></tfoot>
+                  )}
+                </table>
+              </div>
+            </section>
+          );
+        })}
+      </>
+      ) : isDirectors ? (
       <div className="table-wrap">
         <table className="data pay frz frz-sno">
           <thead>

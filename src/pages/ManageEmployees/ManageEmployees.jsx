@@ -152,9 +152,15 @@ export default function ManageEmployees() {
       text("OT", (e) => (isWorker(e) ? yes(e.otApplicable !== false) : "")),
       text("Status", (e) => (e.active ? "Active" : "Inactive")),
     ];
+    // PDF: active employees only, without Phone / Email / Status, and a wider Unit column. Excel keeps everything.
+    const pdf = kind === "pdf";
+    const list = pdf ? rows.filter((e) => e.active) : rows;
+    if (pdf && !list.length) return setNotice({ type: "error", text: "No active employees to put in the PDF." });
     const opts = {
       title: "Employee list", group: groupFilter === "all" ? "All" : groupFilter, unit: casualsGroup || unitFilter === "all" ? "All" : unitFilter,
-      columns, rows: rows.map((e, i) => ({ ...e, sno: i + 1 })), plain: true, centered: true,
+      columns: pdf ? columns.filter((c) => !["Phone", "Email", "Status"].includes(c.header)) : columns,
+      columnWidths: pdf ? { Unit: 18 } : undefined,
+      rows: list.map((e, i) => ({ ...e, sno: i + 1 })), plain: true, centered: true,
     };
     try {
       if (kind === "pdf") await exportPdf(opts, "employees.pdf");

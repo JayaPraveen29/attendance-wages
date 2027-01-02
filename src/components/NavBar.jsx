@@ -66,8 +66,8 @@ export default function NavBar() {
     {
       label: "Attendance Reports", icon: "attendance", show: canUseSalaries(profile), active: onAttendancePage,
       children: [
-        { to: "/attendance-reports/actual", label: "Actual attendance", icon: "actual" },
-        { to: "/attendance-reports/paysheet", label: "Paysheet attendance", icon: "paysheet" },
+        { to: "/attendance-reports/actual", label: "Actual", icon: "actual" },
+        { to: "/attendance-reports/paysheet", label: "Paysheet", icon: "paysheet" },
       ],
     },
     { to: "/biodata", label: "List of employees", icon: "biodata", show: canManageEmployees(profile) },

@@ -3,7 +3,7 @@
 // EPF statement (one line per employee on EPF):
 //   Salary       = the employee's Paysheet salary (0 when there are no paid days at all in the month)
 //   EPF Salary   = Salary, capped at the EPF wage ceiling (25,000)
-//   EPF @ 12%    = EPF Salary x 12%, rounded UP to the next rupee (1722.24 -> 1723)
+//   EPF @ 12%    = EPF Salary x 12%, rounded up only when the fraction is above .50 (2000.04 -> 2000, 2000.52 -> 2001)
 //   EPS @ 8.33%  = ROUND(EPF Salary x 8.33%)   (0 when "Pension (FPF 8.33%) not applicable" is ticked on the employee)
 //   FPF @ 3.67%  = EPF @ 12% - EPS @ 8.33%   (above 58 years and kept on EPF: EPS @ 8.33% = 0 and this column = EPF @ 12%)
 //   DAYS         = loss of pay days (working days - paid days)
@@ -14,7 +14,7 @@
 //   4  A/c No. 21  @ 0.50% on the total EPF Salary
 // ESI statement (employees whose Paysheet salary is 21,000 or less):
 //   Salary = Salary payable      ESI @ 0.75% = rounded UP to the next rupee      Days = paid days
-//   Company contribution @ 3.25% of the total Salary       Total = ESI total + Company contribution
+//   Company contribution @ 3.25% of the total Salary, rounded UP (407.16 -> 408)       Total = ESI total + Company contribution
 import { useEffect, useMemo, useState } from "react";
 import { listenEmployees, isSeparateEmp } from "./employees";
 import { listenAttendanceDetails, countsByEmployee, usesLeaveSanctioned } from "./attendance";
@@ -101,7 +101,7 @@ export function buildEpf(calcs, month, entries = {}) {
     .map(({ calc, employee: e, lpDays, paidDays }) => {
       const salary = paidDays > 0 ? calc.paysheetSalary || 0 : 0;
       const epfSalary = Math.min(calc.bankGross || 0, cap);   // EPF Salary = Salary payable, capped at the wage ceiling
-      const epf12 = Math.ceil(r2(epfSalary * EPF_RATE_PCT));          // any fraction rounds UP (1722.24 -> 1723), as on the EPF statement
+      const epf12 = Math.ceil(r2(epfSalary * EPF_RATE_PCT) - 0.5);    // rounds up only above .50 (2000.04 -> 2000, 2000.52 -> 2001)
       const fpfExempt = e.fpfExempt === true;
       // "Above 58 years EPF applicable" ticked on the employee: no pension. EPS @ 8.33% is 0 and the "@ 3.67%" column
       // is a copy of the EPF @ 12% value.
@@ -133,7 +133,7 @@ export function buildEsi(calcs, entries = {}) {
     .map((r, i) => ({ ...r, sno: i + 1 }));
   const salary = sum(rows, "salary");
   const esi = sum(rows, "esi");
-  const company = Math.round(salary * ESI_EMPLOYER_RATE);
+  const company = Math.ceil(r2(salary * ESI_EMPLOYER_RATE));   // any fraction rounds UP (407.16 -> 408)
   return { rows, totals: { salary, esi }, company, grand: esi + company };
 }
 

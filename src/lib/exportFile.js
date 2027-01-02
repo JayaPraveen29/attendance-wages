@@ -9,7 +9,7 @@ import { headingLines, companyHeading, form25Heading, FORM25_ABBREVIATIONS, PDF_
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : Number(v));
 
 // ["Total", "", 1200, ...] -- "Total" label in the first text column, sums under TOTAL_HEADERS
-function totalsRow(columns, rows, showCount = true, extraTotals = []) {
+export function totalsRow(columns, rows, showCount = true, extraTotals = []) {
   return columns.map((c, i) => {
     if (TOTAL_HEADERS.has(c.header) || extraTotals.includes(c.header)) {
       const sum = rows.reduce((t, r) => t + (isNaN(num(c.value(r))) ? 0 : num(c.value(r))), 0);
@@ -262,4 +262,84 @@ export async function makePdf({ title, monthText, group, unit, columns, rows, or
 export async function exportPdf(opts, filename) {
   const doc = await makePdf(opts);
   doc.save(filename);
+}
+
+// ---------- Several tables in one file (Salaries -> All employees) ----------
+//   sections: [{ title, columns, rows, totalHeaders }]
+export async function makeSectionsXlsx({ monthText, sections }) {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("All employees");
+  const widths = [];
+  [companyHeading("All").name, monthText].forEach((line) => { ws.addRow([line]).font = { bold: true, size: 13 }; });
+
+  sections.forEach(({ title, columns, rows, totalHeaders = [] }) => {
+    ws.addRow([]);
+    ws.addRow([title]).font = { bold: true, size: 12 };
+    const head = ws.addRow(columns.map((c) => headerText(c.header)));
+    head.font = { bold: true };
+    head.alignment = { wrapText: true, vertical: "middle" };
+    head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEEA" } }; });
+    rows.forEach((r) => ws.addRow(columns.map((c) => c.value(r))));
+    ws.addRow(totalsRow(columns, rows, true, totalHeaders)).font = { bold: true };
+    columns.forEach((c, i) => {
+      const longest = Math.max(...headerText(c.header).split("\n").map((l) => l.length), ...rows.map((r) => String(c.value(r) ?? "").length));
+      widths[i] = Math.min(40, Math.max(widths[i] || 8, longest + 2));
+    });
+  });
+  widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  return wb.xlsx.writeBuffer();
+}
+
+export async function makeSectionsPdf({ monthText, sections }) {
+  const { jsPDF } = await import("jspdf");
+  const autoTable = (await import("jspdf-autotable")).default;
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const left = PDF_LEFT_SPACE_MM, right = 10, top = PDF_TOP_SPACE_MM;
+  const show = (v) => (v === undefined || v === null ? "" : typeof v === "number" ? v.toLocaleString("en-IN") : String(v));
+
+  doc.setFont("helvetica", "bold"); doc.setFontSize(14);
+  doc.text(companyHeading("All").name, (left + pageW - right) / 2, top, { align: "center" });
+  doc.setFontSize(11);
+  doc.text(monthText, (left + pageW - right) / 2, top + 6, { align: "center" });
+  let y = top + 14;
+
+  sections.forEach(({ title, columns, rows, totalHeaders = [] }) => {
+    const cols = columns.filter((c) => !PDF_SKIP_HEADERS.has(c.header));
+    if (y > pageH - 40) { doc.addPage(); y = top; }   // keep the title with the start of its table
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+    doc.text(title, left, y);
+    autoTable(doc, {
+      startY: y + 2,
+      head: [cols.map((c) => headerText(c.header))],
+      body: rows.length ? rows.map((r) => cols.map((c) => show(c.value(r)))) : [[{ content: "No employees", colSpan: cols.length }]],
+      ...(rows.length ? { foot: [totalsRow(cols, rows, false, totalHeaders).map(show)], showFoot: "lastPage" } : {}),
+      theme: "grid",
+      margin: { left, right, top, bottom: 10 },
+      styles: { font: "helvetica", fontSize: 7.2, cellPadding: 1, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: [0, 0, 0], overflow: "linebreak" },
+      headStyles: { fillColor: [232, 238, 234], textColor: [0, 0, 0], fontStyle: "bold", halign: "center", valign: "middle" },
+      footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold" },
+      columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: c.header === "Name" || c.header === "S.No" ? "left" : "right", ...(c.header === "S.No" ? { cellWidth: 10 } : c.header === "Name" ? { cellWidth: 40 } : {}) }])),
+    });
+    y = doc.lastAutoTable.finalY + 10;
+  });
+
+  let sy = y + 4;
+  if (sy > pageH - 12) { doc.addPage(); sy = top + 5; }
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+  doc.text(PDF_SIGNATURES.left, left, sy);
+  doc.text(PDF_SIGNATURES.center, (left + pageW - right) / 2, sy, { align: "center" });
+  doc.text(PDF_SIGNATURES.right, pageW - right, sy, { align: "right" });
+  return doc;
+}
+
+export async function exportSectionsXlsx(opts, filename) {
+  const buf = await makeSectionsXlsx(opts);
+  saveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
+}
+
+export async function exportSectionsPdf(opts, filename) {
+  (await makeSectionsPdf(opts)).save(filename);
 }
