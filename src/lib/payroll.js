@@ -33,13 +33,26 @@ import { daysInMonth, datesOfMonth } from "./dates";
 //                   Admin / Field staff = calendar days - Sundays; holidays are NOT removed (payroll.staffDays when typed by hand)
 //   Casuals / Giri / Bihar with a monthly salary : salary / Days in month per day. Kanchan : salary / 30.
 export const sundaysInMonth = (month) => datesOfMonth(month).filter(isSundayDate).length;
-export const monthDaysFor = (payroll, month) => payroll?.actualDays ?? daysInMonth(month);
-export const workerDaysFor = (payroll, month) => payroll?.workerDays ?? monthDaysFor(payroll, month);
-export const staffDaysFor = (payroll, month) => payroll?.staffDays ?? daysInMonth(month) - sundaysInMonth(month);
-export const workingDaysFor = (employee, payroll, month) =>
-  (usesLeaveSanctioned(employee) ? staffDaysFor(payroll, month) : workerDaysFor(payroll, month));
+// ---- Days in month / Working days: EVERY REPORT HAS ITS OWN ----
+//   payroll/{month}.reportDays.{report} = { days, working }     (null = automatic)
+//   report: "abs" | "actual" | "paysheet" | "adminPaysheet" | "fieldPaysheet" | "directors" | "casuals" | "sep:Giri" ...
+//   Saving one report never changes another.
+//   Months saved before this change keep their old shared values (actualDays / workerDays / staffDays)
+//   until that report is saved once; those old fields are no longer written.
+const STAFF_DAY_REPORTS = ["adminPaysheet", "fieldPaysheet", "directors"];   // automatic Working days = month less Sundays
+export function reportDaysFor(payroll, month, report) {
+  const own = payroll?.reportDays?.[report] || {};
+  const staff = STAFF_DAY_REPORTS.includes(report);
+  const days = (own.days !== undefined ? own.days : payroll?.actualDays) ?? daysInMonth(month);
+  const working = (own.working !== undefined ? own.working : staff ? payroll?.staffDays : payroll?.workerDays)
+    ?? (staff ? daysInMonth(month) - sundaysInMonth(month) : days);
+  return { days, working };
+}
+// Payslip, EPF / ESI / PT and Paysheet attendance have no day boxes: they follow the salary paysheet of the person's category
+export const paysheetReportOf = (employee) =>
+  ({ "Admin Staff": "adminPaysheet", "Field Staff": "fieldPaysheet", Casuals: "casuals" }[employee?.category] || "paysheet");
 const isKanchan = (e) => String(e?.group || "").trim().toLowerCase() === "kanchan";
-export const monthlyDivisorFor = (employee, payroll, month) => (isKanchan(employee) ? PAY_DIVISOR : monthDaysFor(payroll, month));
+export const monthlyDivisorFor = (employee, days) => (isKanchan(employee) ? PAY_DIVISOR : days);
 
 export const DEFAULT_WORKING_DAYS = 26; // only used by the old pages/GiriBihar screen (not linked in the app)
 

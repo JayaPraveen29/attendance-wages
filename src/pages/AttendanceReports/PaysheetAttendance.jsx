@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { listenEmployees } from "../../lib/employees";
 import { listenAttendanceDetails, STATUS_SHORT, usesLeaveSanctioned, calcStatus } from "../../lib/attendance";
-import { computeRow, workingDaysFor, monthDaysFor, sundaysInMonth, listenEntries, listenPayrollMonth } from "../../lib/payroll";
+import { computeRow, reportDaysFor, paysheetReportOf, sundaysInMonth, listenEntries, listenPayrollMonth } from "../../lib/payroll";
 import { buildPaysheetAttendance } from "../../lib/paysheetAttendance";
 import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
 import { exportXlsx, exportPdf } from "../../lib/exportFile";
@@ -41,7 +41,6 @@ export default function PaysheetAttendance() {
 
   const rows = useMemo(() => {
     if (!month) return [];
-    const monthDays = monthDaysFor(payroll, month);
     const sundays = sundaysInMonth(month);
     // the Actual attendance as entered, plus the counts the Paysheet salary report works from
     const statusMap = {};
@@ -60,7 +59,7 @@ export default function PaysheetAttendance() {
       // Workers: P of the Paysheet salary report (the bank days). Everyone else is copied from Actual without adjusting.
       // The muster roll shows Sundays as "S", so its own working days are the salary Working days less the Sundays.
       // For workers (whose salary days include Sundays) the Sundays also come off P, so LP matches the salary report.
-      const salaryDays = workingDaysFor(e, payroll, month);
+      const { days: monthDays, working: salaryDays } = reportDaysFor(payroll, month, paysheetReportOf(e));
       const musterDays = usesLeaveSanctioned(e) ? salaryDays : Math.max(0, salaryDays - sundays);
       let targetP = null;
       if (e.category === "Workers") {

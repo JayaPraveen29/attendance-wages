@@ -19,7 +19,7 @@ import { useEffect, useMemo, useState } from "react";
 import { listenEmployees, isSeparateEmp } from "./employees";
 import { listenAttendanceDetails, countsByEmployee, usesLeaveSanctioned } from "./attendance";
 import {
-  workingDaysFor, monthDaysFor, computeRow, listenPayrollMonth, listenEntries,
+  reportDaysFor, paysheetReportOf, computeRow, listenPayrollMonth, listenEntries,
   epfCapFor, ESI_PAYSHEET_LIMIT, ptForSalary,
 } from "./payroll";
 import { datesOfMonth } from "./dates";
@@ -62,8 +62,6 @@ export function useStatutoryData(month) {
     return () => { u1(); u2(); u3(); };
   }, [month]);
 
-  const actualDays = month ? monthDaysFor(payroll, month) : 30;
-
   const calcs = useMemo(() => {
     const statusMap = {};
     const otByEmp = {};
@@ -76,7 +74,7 @@ export function useStatutoryData(month) {
       .filter((e) => STATUTORY_CATEGORIES.includes(e.category))
       .filter((e) => e.active)
       .map((e) => {
-        const workingDays = workingDaysFor(e, payroll, month);   // Workers: days in month; Admin / Field: less Sundays
+        const { days: actualDays, working: workingDays } = reportDaysFor(payroll, month, paysheetReportOf(e));
         const calc = computeRow({
           employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays,
           entry: { ...(entries[e.id] || {}), otHours: otByEmp[e.id] || 0 }, epfOn: "payable",
@@ -85,7 +83,7 @@ export function useStatutoryData(month) {
         const paidShown = staff ? Math.min(calc.paidDays, workingDays) : (calc.bankDays ?? 0);
         return { employee: e, calc, paidDays: paidShown, lpDays: Math.max(0, workingDays - paidShown) };
       });
-  }, [employees, attMap, entries, month, payroll, actualDays]);
+  }, [employees, attMap, entries, month, payroll]);
 
   return { employees, calcs, entries, month, error };
 }

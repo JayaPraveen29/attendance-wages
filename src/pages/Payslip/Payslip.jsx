@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { listenEmployees, isCasualEmp, isSeparateEmp } from "../../lib/employees";
 import StaffFilters, { NO_FILTER, matchesFilter } from "../../components/StaffFilters";
 import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
-import { listenEntries, listenPayrollMonth, workingDaysFor, monthDaysFor, monthlyDivisorFor } from "../../lib/payroll";
+import { listenEntries, listenPayrollMonth, reportDaysFor, paysheetReportOf, monthlyDivisorFor } from "../../lib/payroll";
 import { buildPayslip } from "../../lib/payslip";
 import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
 import "./Payslip.css";
@@ -79,11 +79,12 @@ export default function Payslip() {
     });
     const counts = countsByEmployee(statusMap)[emp.id];
     const snapshotRow = payroll?.finalized ? (payroll.snapshot || []).find((r) => r.employeeId === emp.id) : undefined;
+    const own = reportDaysFor(payroll, month, paysheetReportOf(emp));
     return buildPayslip({
       employee: emp, counts, otHours, entry: entries[emp.id],
-      workingDays: workingDaysFor(emp, payroll, month),
-      actualDays: monthDaysFor(payroll, month),
-      monthlyDivisor: monthlyDivisorFor(emp, payroll, month),
+      workingDays: own.working,
+      actualDays: own.days,
+      monthlyDivisor: monthlyDivisorFor(emp, own.days),
       snapshotRow, month,
     });
   }, [emp, attMap, entries, payroll, month]);

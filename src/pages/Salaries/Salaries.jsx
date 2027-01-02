@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { listenEmployees, isSeparateEmp, SEPARATE_GROUPS, CASUALS_GROUP, groupOf, isCasualEmp } from "../../lib/employees";
 import { listenAttendanceDetails, countsByEmployee } from "../../lib/attendance";
 import {
-  PAY_DIVISOR, OT_HOURS_PER_DAY, computeRow, sumRows, workerDaysFor, staffDaysFor, monthDaysFor, monthlyDivisorFor,
+  PAY_DIVISOR, OT_HOURS_PER_DAY, computeRow, sumRows, reportDaysFor, monthlyDivisorFor,
   listenPayrollMonth, listenEntries, saveEntry, savePayrollMonth,
 } from "../../lib/payroll";
 import { thisMonth, datesOfMonth, monthLabel } from "../../lib/dates";
@@ -245,6 +245,9 @@ export default function Salaries() {
     return () => { u1(); u2(); u3(); };
   }, [month]);
 
+  // a number typed but not saved belongs to the report it was typed on: drop it when the report changes
+  useEffect(() => { setWdDraft(null); setAdDraft(null); }, [report]);
+
   const isActual = report === "actual";
   const isAbs = report === "abs"; // WAGES-ABS: both day boxes (Days in month + Working days)
   const isCasuals = report === "casuals" || !!separateGroup; // Giri / Bihar paysheets use exactly the Casuals table
@@ -252,19 +255,14 @@ export default function Salaries() {
   const isStaffReport = !!STAFF_REPORTS[report]; // Admin / Field paysheet
   const isField = report === "fieldPaysheet";     // Field paysheet also has the ADV column (double-click to edit)
   const separate = isCasuals || isDirectors; // these two reports have their own tables, no days box
-  // Day counts, saved on the month's payroll record; without a typed value they are picked automatically (rules in lib/payroll.js):
-  //   actualDays  - "Days in month": calendar days (also the per-day divisor for Casuals / Giri / Bihar monthly salaries)
-  //   workingDays - Workers: same as Days in month; Admin / Field paysheet: calendar days - Sundays
-  // (the old "workingDays" / "paysheetDays" values saved on a month are ignored: they were typed under the old 26-day rule)
-  const actualDays = monthDaysFor(payroll, month);
-  const workingDays = isStaffReport ? staffDaysFor(payroll, month) : workerDaysFor(payroll, month);
-  const wdKey = isStaffReport ? "staffDays" : "workerDays"; // field the "Working days" box saves to
+  // Day counts: each report has its own, saved on the month's payroll record (rules in lib/payroll.js)
+  const { days: actualDays, working: workingDays } = reportDaysFor(payroll, month, report);
   // "Days in month" box is also shown for Casuals / Giri / Bihar (not Kanchan: fixed salary / 30)
   const casualDaysBox = isCasuals && separateGroup !== "Kanchan";
   // Both boxes are shown on every salary report; a box that does not change pay on that report is read-only.
   const monthEditable = isAbs || isActual || report === "paysheet" || casualDaysBox;
   const workingEditable = isAbs || isActual || report === "paysheet" || isStaffReport;
-  const workingShown = isCasuals ? actualDays : isDirectors ? staffDaysFor(payroll, month) : workingDays;
+  const workingShown = isCasuals ? actualDays : workingDays;
   const shownDays = isActual || casualDaysBox ? actualDays : workingDays;
   // attMap: `${employeeId}_${date}` -> { status, ot }
   const counts = useMemo(() => {
@@ -305,13 +303,13 @@ export default function Salaries() {
   const buildRows = (report, employees) => {
     const staffCategory = STAFF_REPORTS[report]?.category || "Workers";
     const isActual = report === "actual", isField = report === "fieldPaysheet", isStaffReport = !!STAFF_REPORTS[report];
-    const workingDays = isStaffReport ? staffDaysFor(payroll, month) : workerDaysFor(payroll, month);
+    const { days: actualDays, working: workingDays } = reportDaysFor(payroll, month, report);   // this report's own days
     // Worker cum Admin: a Worker who is ALSO listed in the Admin salary paysheet, on the Paysheet salary
     const isAdminReport = report === "adminPaysheet";
     const isWorkerAdmin = (e) => isAdminReport && e.category === "Workers" && e.workerAdmin === true;
     // Worker cum Admin: P is brought from the Wages - Paysheet report (including days typed there by hand)
     const wagesP = (emp) => paysheetP(computeRow({
-      employee: emp, month, counts: counts[emp.id], workingDays: workerDaysFor(payroll, month), payDays: actualDays,
+      employee: emp, month, counts: counts[emp.id], workingDays: actualDays, payDays: actualDays,
       entry: { ...(entries[emp.id] || {}), ...(drafts[emp.id] || {}), otHours: otByEmp[emp.id] || 0 },
     }));
     return employees
@@ -360,7 +358,7 @@ export default function Salaries() {
         const isDaily = Number(e.daySalary) > 0;
         const rate = isDaily ? Number(e.daySalary) : (Number(e.monthlySalary) > 0 ? Number(e.monthlySalary) : Number(e.actualSalary) > 0 ? Number(e.actualSalary) : Number(e.grossSalary) || 0);
         // amounts are worked out per day: a monthly rate is divided by the days in the month (Kanchan: by 30)
-        const dayRate = isDaily ? rate : rate / monthlyDivisorFor(e, payroll, month);
+        const dayRate = isDaily ? rate : rate / monthlyDivisorFor(e, reportDaysFor(payroll, month, separateGroup ? `sep:${separateGroup}` : "casuals").days);
         const days = c.Present + 0.5 * c["Half day"] + 0.5 * (c.Medical || 0); // Medical = 50%
         const ot = m.casualOt !== undefined && m.casualOt !== "" ? Number(m.casualOt) || 0 : (otByEmp[e.id] || 0);
         const dAmt = Math.round(dayRate * days);
@@ -375,7 +373,7 @@ export default function Salaries() {
   const buildHimagiri = (casualRows, separateGroup) => {
     if (separateGroup !== "Giri") return null;
     const totalDays = casualRows.reduce((t, r) => t + (Number(r.days) || 0), 0);   // the Days column total (152 in the sheet)
-    const amount = Math.round((totalDays / monthDaysFor(payroll, month)) * HIMAGIRI_PER_DAY);
+    const amount = Math.round((totalDays / reportDaysFor(payroll, month, "sep:Giri").days) * HIMAGIRI_PER_DAY);
     // a total typed by hand (double-click) wins; empty = automatic
     const typed = entries.himagiri?.himagiriTotal;
     const manual = typed !== undefined && typed !== null && typed !== "";
@@ -418,9 +416,10 @@ export default function Salaries() {
       return { ...out, columns: CASUAL_CSV_COLUMNS, totalHeaders: ["Days"], rows: him ? [...people, him] : people };
     }
     const data = buildRows(sec.report, list).map((r, i) => ({ ...r, sno: i + 1 }));
-    const columns = sec.report === "abs" ? ABS_CSV_COLUMNS(actualDays, workerDaysFor(payroll, month))
-      : STAFF_REPORTS[sec.report] ? STAFF_PAYSHEET_CSV_COLUMNS(staffDaysFor(payroll, month), sec.report === "fieldPaysheet")
-      : PAYSHEET_CSV_COLUMNS(workerDaysFor(payroll, month));
+    const own = reportDaysFor(payroll, month, sec.report);   // the same days as that report on its own
+    const columns = sec.report === "abs" ? ABS_CSV_COLUMNS(own.days, own.working)
+      : STAFF_REPORTS[sec.report] ? STAFF_PAYSHEET_CSV_COLUMNS(own.working, sec.report === "fieldPaysheet")
+      : PAYSHEET_CSV_COLUMNS(own.working);
     return { ...out, columns, rows: data };
   }));
   // active employees that none of the tables covers (shown on screen, so nobody is missed)
@@ -449,11 +448,11 @@ export default function Salaries() {
       if (!(n >= 1 && n <= 31)) return false;
       patch[key] = n; return true;
     };
-    const ok = put("actualDays", adDraft) && put(wdKey, wdDraft);
+    const ok = put("days", adDraft) && put("working", wdDraft);
     if (!ok) return setNotice({ type: "error", text: "Days must be between 1 and 31." });
     if (!Object.keys(patch).length) return;
     try {
-      await savePayrollMonth(month, patch);
+      await savePayrollMonth(month, { reportDays: { [report]: patch } });   // this report only
       setWdDraft(null); setAdDraft(null);
       setNotice({ type: "ok", text: `Days saved for ${monthLabel(month)}.` });
     } catch (e) { fail(e); }
@@ -610,19 +609,22 @@ export default function Salaries() {
             )}
           </>
         )}
-        <label className="field">Days in month
-          <input type="number" min="1" max="31" style={{ width: 100 }} disabled={!monthEditable}
-            value={adDraft ?? actualDays}
-            onChange={(e) => setAdDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") saveDays(); }} />
-        </label>
-        <label className="field">Working days
-          <input type="number" min="1" max="31" style={{ width: 100 }} disabled={!workingEditable}
-            value={wdDraft ?? workingShown}
-            onChange={(e) => setWdDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") saveDays(); }} />
-        </label>
-        {(monthEditable || workingEditable) && <button className="btn" onClick={saveDays} disabled={wdDraft === null && adDraft === null}>Save</button>}
+        {/* All employees: no day boxes. It uses the days saved from the single reports. */}
+        {!isAll && (<>
+          <label className="field">Days in month
+            <input type="number" min="1" max="31" style={{ width: 100 }} disabled={!monthEditable}
+              value={adDraft ?? actualDays}
+              onChange={(e) => setAdDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") saveDays(); }} />
+          </label>
+          <label className="field">Working days
+            <input type="number" min="1" max="31" style={{ width: 100 }} disabled={!workingEditable}
+              value={wdDraft ?? workingShown}
+              onChange={(e) => setWdDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") saveDays(); }} />
+          </label>
+          {(monthEditable || workingEditable) && <button className="btn" onClick={saveDays} disabled={wdDraft === null && adDraft === null}>Save</button>}
+        </>)}
         <button className="btn secondary" onClick={downloadPdf} disabled={!(isAll ? allSections.some((x) => x.rows.length) : (isDirectors ? directorRows : isCasuals ? casualShown : rows).length)}>Download PDF</button>
         <button className="btn secondary" onClick={exportExcel} disabled={!(isAll ? allSections.some((x) => x.rows.length) : (isDirectors ? directorRows : isCasuals ? casualShown : rows).length)}>Export Excel</button>
       </div>
