@@ -313,9 +313,10 @@ export default function Salaries() {
     // Worker cum Admin: a Worker who is ALSO listed in the Admin salary paysheet, on the Paysheet salary
     const isAdminReport = report === "adminPaysheet";
     const isWorkerAdmin = (e) => isAdminReport && e.category === "Workers" && e.workerAdmin === true;
-    // Worker cum Admin: P is brought from the Wages - Paysheet report (including days typed there by hand)
+    // Worker cum Admin: P is exactly the P of the Wages - Paysheet report (its days, and days typed there by hand)
+    const sheet = reportDaysFor(payroll, month, "paysheet");
     const wagesP = (emp) => paysheetP(computeRow({
-      employee: emp, month, counts: counts[emp.id], workingDays: actualDays, payDays: actualDays,
+      employee: emp, month, counts: counts[emp.id], workingDays: sheet.working, payDays: sheet.days,
       entry: { ...(entries[emp.id] || {}), ...(drafts[emp.id] || {}), otHours: otByEmp[emp.id] || 0 },
     }));
     return employees
@@ -328,7 +329,7 @@ export default function Salaries() {
         const e = both ? { ...emp, id, category: "Admin Staff", actualSalary: emp.statutorySalary, grossSalary: emp.statutorySalary } : emp;
         const args = { employee: e, month, counts: both ? { Present: wagesP(emp), "Half day": 0, Leave: 0, Absent: 0 } : counts[emp.id], workingDays, payDays: actualDays, entry: { ...(entries[id] || {}), ...(drafts[id] || {}), otHours: both ? 0 : otByEmp[emp.id] || 0 } };
         const paysheet = computeRow({ ...args, epfOn: "payable" }); // the paysheet figures: EPF on Salary payable in every report (Admin and Field paysheets included)
-        if (both) return { ...paysheet, present: Math.min(paysheet.present, workingDays) };
+        if (both) return paysheet;   // P is not cut down to this report's Working days (the pay is still never above the Paysheet salary)
         // Field paysheet: ADV (typed here, saved per month) is taken off the Bank transfer and counted in Total deductions
         if (isField) return { ...paysheet, advInDeductions: true, bank: r2(paysheet.bank - paysheet.advance), net: r2(paysheet.net - paysheet.advance) };
         if (!isActual) return paysheet;
