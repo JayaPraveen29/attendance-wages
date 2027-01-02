@@ -59,7 +59,7 @@ export default function PaysheetAttendance() {
       // Workers: P of the Paysheet salary report (the bank days). Everyone else is copied from Actual without adjusting.
       // The muster roll shows Sundays as "S", so its own working days are the salary Working days less the Sundays.
       // For workers (whose salary days include Sundays) the Sundays also come off P, so LP matches the salary report.
-      const { days: monthDays, working: salaryDays } = reportDaysFor(payroll, month, paysheetReportOf(e));
+      const { days: monthDays, working: salaryDays } = reportDaysFor(payroll, month, paysheetReportOf(e), e);
       const musterDays = usesLeaveSanctioned(e) ? salaryDays : Math.max(0, salaryDays - sundays);
       let targetP = null;
       if (e.category === "Workers") {

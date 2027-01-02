@@ -74,7 +74,7 @@ export function useStatutoryData(month) {
       .filter((e) => STATUTORY_CATEGORIES.includes(e.category))
       .filter((e) => e.active)
       .map((e) => {
-        const { days: actualDays, working: workingDays } = reportDaysFor(payroll, month, paysheetReportOf(e));
+        const { days: actualDays, working: workingDays } = reportDaysFor(payroll, month, paysheetReportOf(e), e);
         const calc = computeRow({
           employee: e, month, counts: counts[e.id], workingDays, payDays: actualDays,
           entry: { ...(entries[e.id] || {}), otHours: otByEmp[e.id] || 0 }, epfOn: "payable",

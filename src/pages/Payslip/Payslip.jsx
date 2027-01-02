@@ -79,7 +79,7 @@ export default function Payslip() {
     });
     const counts = countsByEmployee(statusMap)[emp.id];
     const snapshotRow = payroll?.finalized ? (payroll.snapshot || []).find((r) => r.employeeId === emp.id) : undefined;
-    const own = reportDaysFor(payroll, month, paysheetReportOf(emp));
+    const own = reportDaysFor(payroll, month, paysheetReportOf(emp), emp);
     return buildPayslip({
       employee: emp, counts, otHours, entry: entries[emp.id],
       workingDays: own.working,

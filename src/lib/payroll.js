@@ -1,3 +1,4 @@
+import { groupOf, CASUALS_GROUP } from "./employees";
 import {
   collection, doc, setDoc, onSnapshot, query, where, serverTimestamp,
 } from "firebase/firestore";
@@ -37,13 +38,23 @@ export const sundaysInMonth = (month) => datesOfMonth(month).filter(isSundayDate
 //   payroll/{month}.reportDays.{report} = { days, working }     (null = automatic)
 //   report: "abs" | "actual" | "paysheet" | "adminPaysheet" | "fieldPaysheet" | "directors" | "casuals" | "sep:Giri" ...
 //   Saving one report never changes another.
+//   Each Group + Unit also has its own days:  payroll/{month}.scopedDays.{report}.{"group|unit"} = { days, working }
+//   A Group + Unit with nothing saved there uses the report-wide value above (saved before this change), else automatic.
+//   Giri / Bihar / Kanchan ("sep:...") reports are already one group each, so they stay under reportDays.
 //   Months saved before this change keep their old shared values (actualDays / workerDays / staffDays)
 //   until that report is saved once; those old fields are no longer written.
 const STAFF_DAY_REPORTS = ["adminPaysheet", "fieldPaysheet", "directors"];   // automatic Working days = month less Sundays
-export function reportDaysFor(payroll, month, report) {
+export const dayScopeKey = (employee) => {
+  const norm = (v) => String(v || "").trim().toLowerCase();
+  const group = norm(groupOf(employee));
+  return `${group}|${group === norm(CASUALS_GROUP) ? "" : norm(employee?.unit)}`;   // casuals have no unit
+};
+// employee: whose days are wanted (their Group + Unit pick the saved value)
+export function reportDaysFor(payroll, month, report, employee) {
   // Kanchan: the calendar days of the month, never above 30 (28 -> 28, 29 -> 29, 30 -> 30, 31 -> 30); nothing typed or saved is used
   if (report === "sep:Kanchan") { const n = Math.min(daysInMonth(month), PAY_DIVISOR); return { days: n, working: n }; }
-  const own = payroll?.reportDays?.[report] || {};
+  const scoped = employee && !report.startsWith("sep:") ? payroll?.scopedDays?.[report]?.[dayScopeKey(employee)] : null;
+  const own = { ...payroll?.reportDays?.[report], ...scoped };
   const staff = STAFF_DAY_REPORTS.includes(report);
   const days = (own.days !== undefined ? own.days : payroll?.actualDays) ?? daysInMonth(month);
   const working = (own.working !== undefined ? own.working : staff ? payroll?.staffDays : payroll?.workerDays)
